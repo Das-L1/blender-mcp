@@ -40,10 +40,12 @@ In GUI mode the AI has its own visible presence. Your mouse and selection are ne
 
 ## Run
 ```sh
+ln -s "$PWD/blender-mcp" ~/.local/bin/blender-mcp   # once
+
 blender-mcp [file.blend]              # GUI Blender + add-on from this repo (sidebar N > MCP tab)
 blender-mcp --headless [file.blend]   # no window; look still renders
 ```
-Permanent install: `./make-zip.sh`, then drag `blender_mcp.zip` into Blender (it's an extension; it auto-starts the server). Use either the zip or the launcher, not both.
+Permanent install: download `blender_mcp.zip` from the [latest release](https://github.com/Das-L1/blender-mcp/releases/latest) (or build it with `./make-zip.sh`) and drag it into Blender (it's an extension; it auto-starts the server). Use either the zip or the launcher, not both.
 
 Client setup (already done for Claude Code, user scope):
 ```sh

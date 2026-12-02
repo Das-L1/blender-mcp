@@ -1,0 +1,7 @@
+#!/bin/sh
+# blender-mcp [file.blend]            GUI Blender with the MCP add-on loaded from this repo
+# blender-mcp --headless [file.blend] background server, no window (look still renders)
+# Install: ln -s "$PWD/blender-mcp" ~/.local/bin/blender-mcp
+D="$(dirname "$(readlink -f "$0")")"
+if [ "$1" = "--headless" ]; then shift; exec blender -b "$@" --python "$D/headless.py"; fi
+exec blender "$@" --python "$D/gui.py"
