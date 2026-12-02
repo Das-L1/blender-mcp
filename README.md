@@ -2,6 +2,11 @@
 
 ![donut built entirely by an AI through this MCP](demo/donut.png)
 
+| | |
+|---|---|
+| ![crate](demo/crate.png) | ![materials](demo/materials.png) |
+| *Hard-surface: panels, boolean vents, screws, mounted handle (`demo/crate.py`)* | *12 tested material recipes (`demo/materials_board.py`)* |
+
 *The classic donut, built by Claude through this MCP in about 60 operations: torus + proportional lumps, shrink-wrapped icing with drips, and geometry-nodes sprinkles. Watch it build: [demo/donut_build.mp4](demo/donut_build.mp4) · [demo/mug_build.mp4](demo/mug_build.mp4)*
 
 An MCP server that lives **inside Blender** (a normal add-on, no fork). It runs over HTTP on `127.0.0.1:9877/mcp` with a bearer token from `~/.config/blender-mcp/token`. Any MCP client can use it: Claude Code, Gemini, or a local model.

@@ -467,9 +467,10 @@ def step(ed, s):
         return "recalculated normals (outside)"
 
     if k in ("crease", "sharp", "seam"):
+        if k == "crease":  # create the layer BEFORE collecting edges: adding a layer invalidates element refs
+            lay = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
         es = ed.sel_edges()
         if k == "crease":
-            lay = bm.edges.layers.float.get("crease_edge") or bm.edges.layers.float.new("crease_edge")
             for e in es:
                 e[lay] = float(v)
         elif k == "sharp":

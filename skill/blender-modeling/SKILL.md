@@ -47,6 +47,14 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - Apply scale before BEVEL/SOLIDIFY on objects you scaled (`apply_transform`). Primitives sized with `size` already keep scale 1.
 - Workbench `look` colours come from the material's viewport colour, which the `material` op sets. Node-only material edits don't show there, so use `mode:"render"`.
 - Hidden source collections still work as Collection Info / instances.
+- **Contact rule:** parts must touch or sink into what they attach to. After recessing or extruding a surface, recompute where it really is now. Verify joints with an isolated close-up `look`.
+- Centre arrays: put the first copy at −(n−1)·step/2.
+- BOOLEAN shorthand is `"operation":"difference"` (`op` is the op name).
 - `python` is the escape hatch (bpy, bmesh, D, C, Vector preloaded; the last expression is returned). Use it for render settings and one-offs, not for modelling.
 
-See `references/recipes.md` for complete worked calls (mug, chair, donut with icing and sprinkles, scatter graph).
+## References (read when relevant)
+- `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
+- `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.
+- `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
+- `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
+- Runnable demos in the repo's `demo/` folder: `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.

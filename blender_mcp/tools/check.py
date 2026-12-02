@@ -4,6 +4,15 @@ from mathutils import kdtree
 from ..util import ToolError, get_objs, num, vec, short
 
 
+class _E:
+    def __init__(self, a, b): self.a, self.b = a, b
+    def calc_length(self): return (self.a - self.b).length
+
+
+def _edges(me):
+    return [_E(me.vertices[e.vertices[0]].co, me.vertices[e.vertices[1]].co) for e in me.edges]
+
+
 def _lint(o):
     issues, info = [], []
     me = o.data
@@ -74,7 +83,10 @@ def _lint(o):
             has_crease = crease is not None and any(d.value > 0 for d in crease.data)
         except Exception:
             has_crease = False
-        if nv <= 64 and not bev_before and not has_crease:
+        size = max(o.dimensions) / max(max(o.scale), 1e-9) or 1.0
+        shortest = min((e.calc_length() for e in bm_edges), default=size) if (bm_edges := _edges(me)) else size
+        has_support = shortest < 0.12 * size  # tight edge loops near borders = support loops
+        if nv <= 64 and not bev_before and not has_crease and not has_support:
             issues.append("• SUBSURF on a very low-poly cage with no support loops/crease/bevel → turns into a blob. "
                           "If edges should stay crisp: add BEVEL (segments 2-3) before SUBSURF, cut support loops, or crease edges")
         for i, t in enumerate(mods):

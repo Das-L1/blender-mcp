@@ -237,6 +237,21 @@ def nodes(args):
                 set_prop(n, k, v)
         for k, v in (spec.get("in") or spec.get("inputs") or {}).items():
             _set_sock(_find_sock(n, k, False), v)
+        if "ramp" in spec:  # colour ramp stops: [[pos, colour], ...] (+ optional "interpolation")
+            cr = getattr(n, "color_ramp", None) or getattr(getattr(n, "data", None), "color_ramp", None)
+            if cr is None:
+                raise ToolError(f"{n.name} has no color ramp")
+            stops = spec["ramp"]
+            els = cr.elements
+            while len(els) > len(stops):
+                els.remove(els[-1])
+            while len(els) < len(stops):
+                els.new(1.0)
+            for el, (pos, col) in zip(els, sorted(stops, key=lambda x: x[0])):
+                el.position = float(pos)
+                el.color = coerce_color(col, 4) if not isinstance(col, (int, float)) else (col, col, col, 1)
+            if spec.get("interpolation"):
+                cr.interpolation = spec["interpolation"].upper()
         out.append(f"{'new' if n in new_nodes else 'set'} {n.name} [{n.bl_idname}]")
     for rm in args.get("remove", []):
         n = nt.nodes.get(rm)

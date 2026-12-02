@@ -295,8 +295,8 @@ def op_mod(a, ctx):
                 m.object = c
                 if a.pop("hide_cutter", True):
                     c.display_type = "WIRE"; c.hide_render = True
-        if "op" in a or "operation" in a:
-            set_prop(m, "operation", a.pop("op", None) or a.pop("operation"))
+        if "operation" in a:
+            set_prop(m, "operation", a.pop("operation"))
     elif typ == "CURVE" and ("curve" in a or "object" in a):
         m.object = get_obj(a.pop("curve", None) or a.pop("object"), ctx)
     elif typ == "SIMPLE_DEFORM":
