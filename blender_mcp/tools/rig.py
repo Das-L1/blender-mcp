@@ -220,11 +220,33 @@ def _wloc_to_local(t, v):
     return v
 
 
+def _rest_rot(t):
+    if isinstance(t, bpy.types.PoseBone):
+        return (t.id_data.matrix_world.to_3x3() @ t.bone.matrix_local.to_3x3()).normalized()
+    return Matrix.Identity(3)
+
+
+def _wrot_to_local(t, deg):
+    """world-axis rotation (deg XYZ, applied about the world axes at the bone's rest orientation) → bone-local euler deg.
+    Rolled arm bones make local axes unpredictable; wrot says 'rotate about world X/Y/Z' instead."""
+    B = _rest_rot(t)
+    Rw = Euler([math.radians(x) for x in deg]).to_matrix()
+    return [math.degrees(x) for x in (B.inverted() @ Rw @ B).to_euler("XYZ")]
+
+
+def _wrot_vec_to_local(t, deg):
+    """for waves: transform a rotation vector (amplitudes) into the bone frame (exact for a single axis)."""
+    return list(_rest_rot(t).inverted() @ Vector(deg))
+
+
 def _norm(t, spec):
-    """turn wloc into loc for this target"""
-    if "wloc" in spec:
+    """turn wloc/wrot into loc/rot for this target"""
+    if "wloc" in spec or "wrot" in spec:
         spec = dict(spec)
-        spec["loc"] = list(_wloc_to_local(t, spec.pop("wloc")))
+        if "wloc" in spec:
+            spec["loc"] = list(_wloc_to_local(t, spec.pop("wloc")))
+        if "wrot" in spec:
+            spec["rot"] = _wrot_to_local(t, spec.pop("wrot"))
     return spec
 
 
@@ -247,6 +269,8 @@ def _mirror_spec(spec):
         x, y, z = spec["loc"]; m["loc"] = [-x, y, z]
     if "wloc" in spec:
         x, y, z = spec["wloc"]; m["wloc"] = [-x, y, z]
+    if "wrot" in spec:
+        x, y, z = spec["wrot"]; m["wrot"] = [x, -y, -z]
     return m
 
 
@@ -266,6 +290,7 @@ def op_pose(a, ctx):
             fn = flip_name(n)
             if fn != n and fn not in bones and fn in rig.pose.bones:
                 bones[fn] = _mirror_spec(s)
+    bones = {n: _norm(_pb(rig, n), sp) for n, sp in bones.items()}
     for n, s in bones.items():
         _apply_bone(_pb(rig, n), s)
     if "key" in a:
@@ -337,6 +362,8 @@ def op_anim(a, ctx):
                 mw = _mirror_spec(w)
                 if "offset" in w and "rot" in w:
                     x, y, z = w["offset"]; mw["offset"] = [x, -y, -z]
+                elif "offset" in w and "wrot" in w:
+                    x, y, z = w["offset"]; mw["offset"] = [x, -y, -z]
                 elif "offset" in w and ("loc" in w or "wloc" in w):
                     x, y, z = w["offset"]; mw["offset"] = [-x, y, z]
                 mw["bone"] = fn
@@ -355,6 +382,12 @@ def op_anim(a, ctx):
                 w["loc"] = list(_wloc_to_local(t_, w.pop("wloc")))
                 if "offset" in w:
                     w["offset"] = list(_wloc_to_local(t_, w["offset"]))
+            if "wrot" in w:
+                w = dict(w)
+                t_ = tgt(bone)
+                w["rot"] = _wrot_vec_to_local(t_, w.pop("wrot"))
+                if "offset" in w:
+                    w["offset"] = _wrot_vec_to_local(t_, w["offset"])
             for kind in ("rot", "loc", "scale"):
                 if kind not in w:
                     continue

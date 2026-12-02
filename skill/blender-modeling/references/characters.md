@@ -79,4 +79,5 @@ Worked example: `demo/hand.py` → `demo/hand.jpg`. Stages: `block shape beds ri
 - Model in an **A-pose** (arms ~30–45° down) if it will be rigged. Keep a loop at each joint (knee, elbow) and 3 loops around a bend.
 - Stylised limbs: a 4-face ring (square) + SUBSURF reads fine. For realistic limbs and faces you need 8-face rings and edge loops around the eyes and mouth. That's sculpt or retopo territory and not covered by these recipes yet.
 - Fur: geometry-nodes fur cards or hair curves (see the fursona project), not modelled.
+- Clothing, stylised hair, anime faces: see `clothing.md` (✓ `demo/catgirl.py`).
 - Rigging and animation: see `animation.md` (✓ the fox walks: `demo/fox_rig.py`).

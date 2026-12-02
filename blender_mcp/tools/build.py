@@ -196,7 +196,7 @@ MOD_ALIASES = {"subsurf": "SUBSURF", "subdivision": "SUBSURF", "subd": "SUBSURF"
 MOD_DEFAULTS = {
     "MIRROR": {"use_clip": True, "use_mirror_merge": True},
     "BEVEL": {"limit_method": "ANGLE", "segments": 3, "harden_normals": False},
-    "SOLIDIFY": {"use_even_offset": True},
+    "SOLIDIFY": {"use_even_offset": False},  # even offset spikes on zig-zag tips / folded rims; opt in with use_even_offset
     "BOOLEAN": {"solver": "EXACT"},
     "SUBSURF": {"levels": 2, "render_levels": 2},
 }
@@ -468,6 +468,9 @@ def op_origin(a, ctx):
 
 
 def op_dup(a, ctx):
+    if isinstance(a.get("obj"), list) or "*" in str(a.get("obj", "")):
+        # several sources: duplicate each (positions/rot apply to each source in turn; mirror is the common case)
+        return "\n".join(op_dup({**a, "obj": ob.name}, ctx) for ob in get_objs(a.get("obj"), ctx))
     src = get_obj(a.get("obj"), ctx)
     ats = a.get("at")
     many = isinstance(ats, (list, tuple)) and ats and isinstance(ats[0], (list, tuple))
@@ -492,6 +495,13 @@ def op_dup(a, ctx):
             o.scale[ax] *= -1
             if at is None:
                 o.location[ax] *= -1
+            if r is None:  # mirror the rotation too: M·R·M with M = diag(-1 on ax) → negate the other two euler angles
+                o.rotation_mode = "XYZ"
+                e = list(o.rotation_euler)
+                for k in range(3):
+                    if k != ax:
+                        e[k] = -e[k]
+                o.rotation_euler = e
         names.append(o.name)
         ctx["touched"].add(o.name)
     ctx["last"] = names[-1]
@@ -737,6 +747,18 @@ def op_place(a, ctx):
         loc_w = te.matrix_world @ loc
         nor_w = (te.matrix_world.to_3x3().inverted().transposed() @ nor).normalized()
         new = loc_w + nor_w * float(a.get("offset", 0.0))
+        if a.get("anchor", "origin") in ("base", "bottom"):
+            # put the part's extreme point on the surface instead of its origin (ears, horns, feet: origin is mid-object)
+            oe = o.evaluated_get(dg)
+            try:
+                me = oe.to_mesh()
+                ext = max(((p - (oe.matrix_world @ v.co)).dot(d) for v in me.vertices), default=0.0)
+                oe.to_mesh_clear()
+            except RuntimeError:
+                ext = 0.0
+            new = new + nor_w * max(ext, 0.0)
+        elif a.get("anchor", "origin") != "origin":
+            raise ToolError("place anchor: origin (default) | base")
         if o.parent:
             o.matrix_world.translation = new
         else:

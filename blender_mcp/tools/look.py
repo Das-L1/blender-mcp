@@ -285,7 +285,22 @@ def look(args):
     for i, l in enumerate(labels):
         r_, c_ = divmod(i, cols)
         layout.append(f"[r{r_ + 1}c{c_ + 1}] {l}")
-    txt = (f"{len(tiles)} views of {', '.join(o.name for o in objs[:6])}{'…' if len(objs) > 6 else ''} ({mode}, {num(time.time() - t0, 1)}s): "
+    warn = ""
+    if mode == "render":
+        lights = [o for o in sc.objects if o.type == "LIGHT" and not o.hide_render]
+        w = sc.world
+        bright = False
+        if w is not None:
+            try:
+                bg = w.node_tree.nodes.get("Background") if w.use_nodes else None
+                bright = (bg is not None and (bg.inputs["Strength"].default_value > 0 and (any(c > 0.01 for c in bg.inputs["Color"].default_value[:3]) or bg.inputs["Color"].is_linked))) or (not w.use_nodes and any(c > 0.01 for c in w.color))
+            except Exception:
+                bright = True
+        emissive = any(getattr(n, "type", "") == "EMISSION" or (n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].default_value > 0)
+                       for m in bpy.data.materials if m.use_nodes and m.node_tree for n in m.node_tree.nodes)
+        if not lights and not bright and not emissive:
+            warn = "⚠ mode render but the scene has NO lights and a black/no world → the image is (nearly) black. Add lights or a world, or use mode solid.\n"
+    txt = warn + (f"{len(tiles)} views of {', '.join(o.name for o in objs[:6])}{'…' if len(objs) > 6 else ''} ({mode}, {num(time.time() - t0, 1)}s): "
            + "  ".join(layout) + f"\nbounds {vec(mn)}..{vec(mx)} size {vec(ext)}. ortho views: +X right/+Z up in front; "
            "right view looks along -X (+Y to the right); top view +Y up.\n" f"saved {out}")
     return {"text": txt, "image": out}

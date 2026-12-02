@@ -25,6 +25,7 @@ Before calling tools, write the plan as a short recipe. Example: "cylinder → i
 | realistic anatomy (hands, faces, bodies) | measurements in a table → generated steps; pose it through a rig BEFORE judging (see characters.md) |
 | tubes, cables, handles, rails | curve + `bevel` depth |
 | shells, panels, cloth-ish | plane/partial mesh + SOLIDIFY |
+| clothes (shirts, hoodies, stockings, skirts) | copy the body faces → delete the rest → DISPLACE (no texture, mid_level 0) to fatten → SOLIDIFY; skin to the same rig (see clothing.md) |
 | layer on a surface (icing, paint, armour) | dup (copied) → delete the part you don't want → SHRINKWRAP target + SOLIDIFY |
 | scatter (sprinkles, rocks, grass, rivets) | geometry nodes: Distribute → Instance on Points (Collection Info + Pick Instance for variety) |
 | holes, cut-outs | BOOLEAN difference with a hidden cutter (non-destructive) |
@@ -61,6 +62,10 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `rotate` with `axis` is true axis-angle. Twist a diagonal limb around its own direction with `{"rotate":15,"axis":[dx,dy,dz],"pivot":[joint]}`.
 - Intersect selections: `"sel and z<0"` keeps only the selected elements that match.
 - `place align:true` tilts the part onto the surface normal but keeps its yaw: point it the right way (e.g. a nail's free edge toward the fingertip) before placing.
+- `dup mirror:"x"` mirrors location, scale and rotation. `place anchor:"base"` puts a part's base (not its centre) on the surface.
+- Posing rolled bones (arms): use `wrot` (world-axis rotation) instead of guessing local axes.
+- Globs are greedy: `delete "Hood*"` also deletes `Hoodie`. List exact names when prefixes overlap.
+- `look mode:"render"` needs lights or a world; it warns if the scene would render black.
 - Scale light energy to the subject: area lights sized for a 1 m prop (60 W at 0.6 m) blow out a 20 cm hand. Use ~5 W key / 5 W rim / 1 W fill.
 - BOOLEAN shorthand is `"operation":"difference"` (`op` is the op name).
 - `python` is the escape hatch (bpy, bmesh, D, C, Vector preloaded; the last expression is returned). Use it for render settings and one-offs, not for modelling.
@@ -68,9 +73,10 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 ## References (read when relevant)
 - `references/animation.md`: armature from joint points, auto weights vs rigid bones, IK feet, walk cycle as waves + keyed foot path, root motion without foot sliding, filmstrip checks, video export.
 - `references/architecture.md`: symmetric buildings via MIRROR about the world origin, massing layers, boolean windows with glass transfer, columns/pediments/stairs, glass dome + spiral ramp, setting and camera.
+- `references/clothing.md`: garments as shells made from the body (DISPLACE fatten, tight vs loose), folded hems, the layering rule, pleated skirt, hoodie, stockings, stylised hair, anime eyes painted in the shader, cat ears and tail.
 - `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, a realistic hand (anatomy table, fingers, webs, nails, the critique path), pose and topology limits.
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
 - `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.
 - `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
 - `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
-- Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.
+- Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `catgirl.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.
