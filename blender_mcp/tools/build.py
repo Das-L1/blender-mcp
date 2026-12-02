@@ -766,6 +766,8 @@ OPS = {"ground": op_ground, "place": op_place, "add": op_add, "mod": op_mod, "un
        "apply_transform": op_apply_transform, "origin": op_origin, "dup": op_dup, "parent": op_parent,
        "join": op_join, "delete": op_delete, "material": op_material, "shade": op_shade, "convert": op_convert,
        "collection": op_collection, "instance": op_instance, "select": op_select, "mode": op_mode, "mesh": op_mesh}
+from . import rig as _rig
+OPS.update(_rig.OPS)
 
 
 def build(args):

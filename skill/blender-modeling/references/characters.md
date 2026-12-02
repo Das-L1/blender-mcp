@@ -33,6 +33,7 @@ Stack: `MIRROR > CAST > SUBSURF`.
 
 ## Attachments: always onto the FINAL surface (✓ lesson)
 SUBSURF shrinks and CAST inflates the real surface relative to the cage. Cage coordinates lie about where the skin is:
+- **Eyes go at the socket's centre**, not at a guessed x. The socket is the inset face. Compute its centre from the cut fractions (fox: the face spans x 0.105–0.21, so the centre is about 0.16). ✗ The first fox had its eyes 3 cm inboard of the sockets: `place` fixes the depth, never the sideways position. Check with a front `look` that the socket ring is even around the eye.
 - Eyes, nose, buttons, horns: put them roughly in place, then `{"op":"place","obj":"Eye","on":"Head","from":"front","offset":-0.012}`. That raycasts onto the evaluated surface. Use a negative offset to sink eyes in a little.
 - Mirror pairs: place one, then `dup … "mirror":"x"`.
 - Standing characters: `{"op":"ground","obj":["Body","Head","Eye*",…]}` puts the lowest final point on z=0 (✓ the fox floated 10 cm before this).
@@ -46,4 +47,4 @@ SUBSURF shrinks and CAST inflates the real surface relative to the cage. Cage co
 - Model in an **A-pose** (arms ~30–45° down) if it will be rigged. Keep a loop at each joint (knee, elbow) and 3 loops around a bend.
 - Stylised limbs: a 4-face ring (square) + SUBSURF reads fine. For realistic limbs and faces you need 8-face rings and edge loops around the eyes and mouth. That's sculpt or retopo territory and not covered by these recipes yet.
 - Fur: geometry-nodes fur cards or hair curves (see the fursona project), not modelled.
-- Rigging and weight painting: not covered yet.
+- Rigging and animation: see `animation.md` (✓ the fox walks: `demo/fox_rig.py`).

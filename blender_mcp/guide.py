@@ -13,6 +13,7 @@ MINDSET
 - Organic: subdivided cage + proportional moves (falloff) + relax. Never sculpt by numbers.
 - Attachments (eyes, buttons, screws, handles) go ON the final surface: `build place` raycasts onto the evaluated mesh. Never eyeball contact from cage coordinates.\n- Size things in real units (metres). Apply scale before BEVEL/SOLIDIFY (build apply_transform). Smooth-shade curved surfaces (build shade angle 30).
 - Set materials with a colour early: it makes renders readable.
+- Rigging: `build armature` from joint points measured on the FINAL mesh (chains, *.L auto-mirrored, ik), `skin` organic meshes (auto weights) and parent hard parts rigidly to bones. Animate cycles with `anim` waves (a walk is ~10 sine channels) and IK feet on keyed paths; check with `look frames:[…]`.
 
 LOOP: change → look → fix. Call `look` after every meaningful step (it returns the image to you) and `check` before calling something done. Be honest about what the render shows; compare against the target, fix proportions first, details last.
 
@@ -41,6 +42,10 @@ mod: obj, type (MIRROR SUBSURF BEVEL ARRAY SOLIDIFY BOOLEAN CURVE SCREW SIMPLE_D
 unmod: obj, name. apply: obj, mod (name|'all').
 set: obj or id ('materials:Red'|'world'|'scene'), props {path: value} e.g. {"location":[0,0,1], "rot":[0,0,45], "data.bevel_depth":0.02, "modifiers[\\"Bevel\\"].width":0.01}.
 place: obj (list ok), on TARGET, from front|back|left|right|top|bottom|[vector], offset (+ out / − sink in), align (Z to normal) — snaps attachments onto the target's FINAL surface (after SUBSURF/CAST/etc.). Use it for eyes, noses, buttons, screws, handles.\nground: obj (list/glob = one group), z (default 0) — drops the group so its lowest FINAL point touches the floor.\napply_transform: obj, scale, rotation, location. origin: obj, to center|bottom|median|world|[x,y,z].
+armature: name, bones [{name, head [x,y,z], tail, parent, connect, deform, roll} | {name or names[], chain [[p0],[p1],…], parent}] in WORLD coords; symmetric (default true) mirrors every *.L bone to *.R. Calling again with the same name adds bones.
+skin: obj (list/glob), to RIG — auto (heat) weights + Armature modifier placed before SUBSURF/BEVEL; reports unweighted verts. With bone NAME: rigid parent to that bone (eyes, props, curves, hard parts).
+pose: obj RIG, bones {Bone: {rot [deg x,y,z] (bone-local), loc, scale}}, reset, mirror (*.L → *.R), key FRAME.
+anim: obj RIG|any object, length (frames per loop, 24), start 1, fps, waves [{bone ('.' = object), rot|loc|scale [amp x,y,z], phase 0..1, harmonic n, offset}] = summed sine motion → smooth looping keys; mirror true adds the *.R twin of each *.L wave half a cycle later (antiphase false = same phase); keys {frame: {bone: {rot,loc,scale}}} explicit keys; cycle (default true with waves), interpolation BEZIER|LINEAR|CONSTANT, clear (default true).
 dup: obj, linked (default true), at [x,y,z] or list of positions, rot, mirror 'x', name.
 parent: obj (name|list), to. join: obj list, into. delete: obj (name|list|glob).
 material: name, color, metallic, roughness, emission, emission_strength, alpha, transmission, coat, inputs {Principled input: value}, assign obj|list, faces 'select expr' (assign to matching faces only).
@@ -68,11 +73,12 @@ nodes {id: {type: 'ShaderNodeTexNoise', in: {socket: value}, props: {attr: value
     },
     {
         "name": "look",
-        "description": "SEE the result: renders a contact sheet and returns the image. Default 4 views front/right/top (orthographic) + persp, auto-framed, isolated to obj if given. mode solid (studio light + cavity, material colours) | wire (solid + final topology) | cage (solid + base-mesh edges) | render (scene engine & materials, slow) | viewport (screenshot of the user's Blender view; view front|top|persp…, frame). views: any of front back left right top bottom persp persp_back persp_low persp_top or [rx,ry,rz]. size px per tile, zoom, xray, colors false = grey clay.",
+        "description": "SEE the result: renders a contact sheet and returns the image. Default 4 views front/right/top (orthographic) + persp, auto-framed, isolated to obj if given. mode solid (studio light + cavity, material colours) | wire (solid + final topology) | cage (solid + base-mesh edges) | render (scene engine & materials, slow) | viewport (screenshot of the user's Blender view; view front|top|persp…, frame). views: any of front back left right top bottom persp persp_back persp_low persp_top or [rx,ry,rz]. size px per tile, zoom, xray, colors false = grey clay. frames [1,7,13,19] = filmstrip of an animation (one tile per frame × view, camera fixed on the union of poses; default view persp). bones true = draw the armature's bones (orange) over an x-ray of the mesh. obj may be an armature (its children are shown).",
         "inputSchema": {"type": "object", "properties": {
             "obj": {"type": ["string", "array"]}, "mode": {"type": "string"}, "views": {"type": ["array", "string"]},
             "size": {"type": "integer"}, "zoom": {"type": "number"}, "xray": {"type": "boolean"}, "colors": {"type": "boolean"},
-            "isolate": {"type": "boolean"}, "save": {"type": "string"}, "view": {"type": "string"}, "frame": {"type": "boolean"}}},
+            "isolate": {"type": "boolean"}, "save": {"type": "string"}, "view": {"type": "string"}, "frame": {"type": "boolean"},
+            "frames": {"type": ["array", "integer"]}, "bones": {"type": "boolean"}, "cols": {"type": "integer"}}},
     },
     {
         "name": "check",

@@ -72,6 +72,37 @@ def _wire_copies(objs, thick, cage):
     return made, mat
 
 
+def _bone_sticks(rigs, radius):
+    """temporary octahedral sticks for every pose bone (armatures don't render)."""
+    import bmesh
+    mat = bpy.data.materials.get("_mcp_bone_mat") or bpy.data.materials.new("_mcp_bone_mat")
+    mat.diffuse_color = (1.0, 0.45, 0.05, 1)
+    out = []
+    for rig in rigs:
+        me = bpy.data.meshes.new("_mcp_bone")
+        bm = bmesh.new()
+        for pb in rig.pose.bones:
+            h = rig.matrix_world @ pb.head; t = rig.matrix_world @ pb.tail
+            ax = t - h
+            L = ax.length
+            if L < 1e-6:
+                continue
+            w = min(L * 0.12, radius * 0.04)
+            z = ax.normalized()
+            x = z.orthogonal().normalized(); y = z.cross(x)
+            m = h + ax * 0.2
+            vs = [bm.verts.new(h)] + [bm.verts.new(m + (x * c + y * s) * w) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1))] + [bm.verts.new(t)]
+            for i in range(4):
+                a_, b_ = vs[1 + i], vs[1 + (i + 1) % 4]
+                bm.faces.new((vs[0], b_, a_)); bm.faces.new((a_, b_, vs[5]))
+        bm.to_mesh(me); bm.free()
+        me.materials.append(mat)
+        ob = bpy.data.objects.new("_mcp_bone", me)
+        bpy.context.scene.collection.objects.link(ob)
+        out.append(ob)
+    return out
+
+
 def _render_tile(sc, path):
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
@@ -114,7 +145,15 @@ def look(args):
     objs = get_objs(args.get("obj")) if args.get("obj") else [o for o in sc.objects if o.visible_get() and o.type in ("MESH", "CURVE", "FONT", "SURFACE", "META", "CURVES", "POINTCLOUD", "VOLUME", "GREASEPENCIL", "EMPTY")]
     if not objs:
         raise ToolError("nothing visible to look at (scene empty?)")
-    views = args.get("views") or ["front", "right", "top", "persp"]
+    rigs = [o for o in objs if o.type == "ARMATURE"]
+    for r_ in rigs:  # an armature itself doesn't render: look at what it deforms
+        objs += [c for c in r_.children_recursive if c not in objs and c.type in ("MESH", "CURVE", "FONT")]
+    objs = [o for o in objs if o.type != "ARMATURE"] or objs
+    frames = args.get("frames")
+    if isinstance(frames, int):
+        frames = [frames]
+    frame_prev = bpy.context.scene.frame_current
+    views = args.get("views") or (["persp"] if frames else ["front", "right", "top", "persp"])
     if isinstance(views, str):
         views = [views]
     size = int(args.get("size", 448 if len(views) > 1 else 768))
@@ -135,10 +174,19 @@ def look(args):
     wire_mat = None
     t0 = time.time()
     try:
-        b = world_bounds(objs)
-        if b is None:
-            raise ToolError("objects have no bounds")
-        mn, mx = b
+        if frames:  # frame the union of all poses so the camera stays still across the strip
+            bs = []
+            for f in frames:
+                sc.frame_set(int(f)); bs.append(world_bounds(objs))
+            bs = [x for x in bs if x]
+            if not bs:
+                raise ToolError("objects have no bounds")
+            mn = Vector([min(x[0][i] for x in bs) for i in range(3)]); mx = Vector([max(x[1][i] for x in bs) for i in range(3)])
+        else:
+            b = world_bounds(objs)
+            if b is None:
+                raise ToolError("objects have no bounds")
+            mn, mx = b
         ctr = (mn + mx) / 2
         ext = mx - mn
         radius = max(ext.length / 2, 1e-3)
@@ -175,7 +223,17 @@ def look(args):
         cam_data.clip_start = radius * 0.01
         cam_data.clip_end = radius * 100
         tiles, labels = [], []
-        for vname in views:
+        bone_rigs = (rigs or list({o.parent for o in objs if o.parent and o.parent.type == "ARMATURE"})) if args.get("bones") else []
+        if bone_rigs:
+            sc.display.shading.show_xray = True
+            sc.display.shading.xray_alpha = 0.55
+        for f, vname in [(f, v) for f in (frames or [None]) for v in views]:
+            if f is not None:
+                sc.frame_set(int(f))
+            for t in [t for t in temps if t.name.startswith("_mcp_bone")]:
+                temps.remove(t); me_ = t.data; bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me_)
+            if bone_rigs:
+                temps += _bone_sticks(bone_rigs, radius)
             e = VIEWS.get(vname)
             if e is None and isinstance(vname, (list, tuple)):
                 e = vname
@@ -202,11 +260,13 @@ def look(args):
                 cam.location = ctr - d * (radius / math.sin(fov / 2) * 1.02 / zoom)
             path = os.path.join(OUTDIR, f"tile_{len(tiles)}.png")
             tiles.append(_render_tile(sc, path))
-            labels.append(f"{vname}{' (ortho)' if ortho else ''}")
+            labels.append(f"{vname}{' (ortho)' if ortho else ''}" + (f" @f{f}" if f is not None else ""))
         cols = int(args.get("cols", 2 if len(tiles) == 4 else min(len(tiles), 3)))
         out = args.get("save") or os.path.join(OUTDIR, f"look_{int(time.time() * 1000) % 10**8}.jpg")
         _compose(tiles, cols, out)
     finally:
+        if frames:
+            sc.frame_set(frame_prev)
         for o in hidden:
             o.hide_render = False
         for t in temps:
@@ -214,6 +274,9 @@ def look(args):
             bpy.data.objects.remove(t, do_unlink=True)
             if d is not None and d.users == 0:
                 (bpy.data.cameras if isinstance(d, bpy.types.Camera) else bpy.data.meshes).remove(d)
+        bm_ = bpy.data.materials.get("_mcp_bone_mat")
+        if bm_:
+            bpy.data.materials.remove(bm_)
         if wire_mat:
             bpy.data.materials.remove(wire_mat)
         sc.world = world_prev

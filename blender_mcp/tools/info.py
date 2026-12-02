@@ -177,6 +177,30 @@ def inspect(args):
         L.append("curve: " + ", ".join(nondefault_props(c, skip=("splines",))[:20]))
     elif o.type in ("LIGHT", "CAMERA"):
         L.append(o.type.lower() + ": " + ", ".join(nondefault_props(o.data)[:20]))
+    elif o.type == "ARMATURE":
+        import math as _m
+        def tree(b, d):
+            pb = o.pose.bones[b.name]
+            pose = []
+            if any(abs(x) > 1e-4 for x in pb.rotation_euler):
+                pose.append("rot " + vec([_m.degrees(x) for x in pb.rotation_euler]))
+            if pb.location.length > 1e-5:
+                pose.append("loc " + vec(pb.location))
+            L.append("  " * d + f"{b.name}  {vec(o.matrix_world @ b.head_local)}→{vec(o.matrix_world @ b.tail_local)}"
+                     + ("" if b.use_deform else " (no deform)") + (" connected" if b.use_connect else "") + (f"  pose: {', '.join(pose)}" if pose else ""))
+            for c in b.children:
+                tree(c, d + 1)
+        L.append(f"bones ({len(o.data.bones)}), world head→tail:")
+        for b in o.data.bones:
+            if b.parent is None:
+                tree(b, 1)
+        users = [c.name for c in bpy.data.objects if any(m.type == "ARMATURE" and m.object == o for m in getattr(c, "modifiers", []))]
+        rigid = [f"{c.name}→{c.parent_bone}" for c in o.children if c.parent_type == "BONE"]
+        L.append(f"skinned: {users or '-'} | rigid: {rigid or '-'}")
+        ad = o.animation_data
+        if ad and ad.action:
+            from .rig import fcurves_of
+            L.append(f"action {ad.action.name}: {len(fcurves_of(o))} curves, frames {vec(ad.action.frame_range)}")
     for i, m in enumerate(getattr(o, "modifiers", [])):
         if m.type == "NODES" and m.node_group:
             ins = []

@@ -66,7 +66,7 @@ call("build", {"ops": [
     {"op": "material", "name": "Fur", "assign": "Head"},
     {"op": "material", "name": "FurLight", "color": "#f6e3cf", "roughness": 0.75, "assign": "Head", "faces": "y<-0.185 and z<0.0"},
     # eyes + nose: one eye modelled, linked mirror copy
-    {"op": "add", "type": "uv_sphere", "name": "Eye", "radius": 0.038, "segments": 24, "rings": 12, "at": [0.125, -0.165, 0.785], "smooth": True,
+    {"op": "add", "type": "uv_sphere", "name": "Eye", "radius": 0.038, "segments": 24, "rings": 12, "at": [0.165, -0.165, 0.78], "smooth": True,
      "material": "EyeBlack"},
     {"op": "material", "name": "EyeBlack", "color": "#111014", "roughness": 0.08, "coat": 1.0, "assign": "Eye"},
     {"op": "place", "obj": "Eye", "on": "Head", "from": "front", "offset": -0.012},   # sit on the smoothed face, slightly sunk
