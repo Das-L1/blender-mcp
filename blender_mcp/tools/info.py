@@ -103,7 +103,7 @@ def scene(args):
            f"unit: {sc.unit_settings.system.lower()} ×{num(sc.unit_settings.scale_length)}"]
     if act:
         hdr.append(f"active: {act.name}")
-    sel = [o.name for o in bpy.context.selected_objects]
+    sel = [o.name for o in list(bpy.context.view_layer.objects.selected)]
     if sel:
         hdr.append("selected: " + ",".join(sel[:10]) + ("…" if len(sel) > 10 else ""))
     lines = [" | ".join(hdr)]

@@ -88,7 +88,7 @@ def get_objs(names, ctx=None):
     out = []
     for n in names:
         if n == "@selected":
-            out += list(bpy.context.selected_objects)
+            out += list(bpy.context.view_layer.objects.selected)
         elif isinstance(n, str) and ("*" in n or "?" in n):
             import fnmatch
             r = [o for o in bpy.data.objects if fnmatch.fnmatch(o.name, n)]

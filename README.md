@@ -2,6 +2,9 @@
 
 ![donut built entirely by an AI through this MCP](demo/donut.png)
 
+![parliament](demo/parliament.jpg)
+*A neoclassical parliament: one tower mirrored to four, one window cutter per facade row, fluted columns, a glass dome with a SCREW spiral ramp (`demo/parliament.py`, about 150 ops)*
+
 | ![crate](demo/crate.png) | ![materials](demo/materials.png) | ![character](demo/character.png) |
 |---|---|---|
 | *Hard-surface: panels, boolean vents, screws, mounted handle (`demo/crate.py`)* | *12 tested material recipes (`demo/materials_board.py`)* | *Box-modelled character: mirror, CAST, placed eyes (`demo/character.py`)* |

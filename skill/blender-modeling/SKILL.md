@@ -57,6 +57,7 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `python` is the escape hatch (bpy, bmesh, D, C, Vector preloaded; the last expression is returned). Use it for render settings and one-offs, not for modelling.
 
 ## References (read when relevant)
+- `references/architecture.md`: symmetric buildings via MIRROR about the world origin, massing layers, boolean windows with glass transfer, columns/pediments/stairs, glass dome + spiral ramp, setting and camera.
 - `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, pose and topology limits.
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
 - `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.

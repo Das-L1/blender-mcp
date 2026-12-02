@@ -46,7 +46,7 @@ def make_mesh(kind, a):
     elif kind == "monkey":
         bmesh.ops.create_monkey(bm, calc_uvs=True)
     elif kind == "torus":
-        _torus(bm, float(a.get("major", 1.0)), float(a.get("minor", 0.25)), int(a.get("segments", 48)), int(a.get("minor_segments", 12)))
+        _torus(bm, float(a.get("major", a.get("radius", 1.0))), float(a.get("minor", a.get("minor_radius", 0.25))), int(a.get("segments", 48)), int(a.get("minor_segments", 12)))
     elif kind == "empty_mesh":
         pass
     else:
@@ -221,6 +221,9 @@ def _numeric(m):
 
 
 def op_mod(a, ctx):
+    if isinstance(a.get("obj"), list) or "*" in str(a.get("obj", "")):
+        # same modifier on several objects: one line per object
+        return "\n".join(op_mod({**a, "obj": ob.name}, ctx) for ob in get_objs(a.get("obj"), ctx))
     o = get_obj(a.get("obj"), ctx)
     name = a.get("name")
     m = o.modifiers.get(name) if name else None
@@ -680,7 +683,7 @@ def op_instance(a, ctx):
 
 def op_select(a, ctx):
     vl = bpy.context.view_layer
-    for o in bpy.context.selected_objects:
+    for o in list(bpy.context.view_layer.objects.selected):
         o.select_set(False)
     objs = get_objs(a.get("obj"), ctx)
     for o in objs:
@@ -778,6 +781,7 @@ def build(args):
             out.append(f"stopped; ops 1-{i} applied" if i else "stopped; nothing applied")
             break
         try:
+            bpy.context.view_layer.update()  # matrices are stale after add/set in the same batch (headless has no redraws)
             res = OPS[name](a, ctx)
             out.append(f"{i + 1}. {res}")
             if name != "mesh":
