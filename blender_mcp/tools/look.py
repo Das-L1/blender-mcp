@@ -183,7 +183,7 @@ def look(args):
                 raise ToolError("objects have no bounds")
             mn = Vector([min(x[0][i] for x in bs) for i in range(3)]); mx = Vector([max(x[1][i] for x in bs) for i in range(3)])
         else:
-            b = world_bounds(objs)
+            b = world_bounds(get_objs(args["focus"]) if args.get("focus") else objs)  # focus: frame a small part, show the rest
             if b is None:
                 raise ToolError("objects have no bounds")
             mn, mx = b
@@ -234,15 +234,13 @@ def look(args):
                 temps.remove(t); me_ = t.data; bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me_)
             if bone_rigs:
                 temps += _bone_sticks(bone_rigs, radius)
-            e = VIEWS.get(vname)
-            if e is None and isinstance(vname, (list, tuple)):
-                e = vname
+            e = VIEWS.get(vname) if isinstance(vname, str) else (list(vname) if isinstance(vname, (list, tuple)) and len(vname) == 3 else None)
             if e is None:
                 raise ToolError(f"view '{vname}' unknown: {list(VIEWS)} or [rx,ry,rz] degrees")
             rot = Euler([math.radians(x) for x in e])
             d = rot.to_matrix() @ Vector((0, 0, -1))
             cam.rotation_euler = rot
-            ortho = vname in ("front", "back", "left", "right", "top", "bottom") and not args.get("perspective")
+            ortho = isinstance(vname, str) and vname in ("front", "back", "left", "right", "top", "bottom") and not args.get("perspective")
             zoom = float(args.get("zoom", 1.0))
             if ortho:
                 cam_data.type = "ORTHO"
@@ -260,7 +258,7 @@ def look(args):
                 cam.location = ctr - d * (radius / math.sin(fov / 2) * 1.02 / zoom)
             path = os.path.join(OUTDIR, f"tile_{len(tiles)}.png")
             tiles.append(_render_tile(sc, path))
-            labels.append(f"{vname}{' (ortho)' if ortho else ''}" + (f" @f{f}" if f is not None else ""))
+            labels.append(f"{vname if isinstance(vname, str) else vec(vname)}{' (ortho)' if ortho else ''}" + (f" @f{f}" if f is not None else ""))
         cols = int(args.get("cols", 2 if len(tiles) == 4 else min(len(tiles), 3)))
         out = args.get("save") or os.path.join(OUTDIR, f"look_{int(time.time() * 1000) % 10**8}.jpg")
         _compose(tiles, cols, out)

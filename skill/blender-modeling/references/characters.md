@@ -43,6 +43,38 @@ SUBSURF shrinks and CAST inflates the real surface relative to the cage. Cage co
 - `fx/fy/fz` fractions shift as soon as limbs extend the bounds. Use them only before extrusions, or prefer local coordinates.
 - After each select, read the count in the result (`select: 1 faces`). If it's wrong, stop and fix it before extruding.
 
+## Realistic hand (◐ tested, rated about 3/5)
+Worked example: `demo/hand.py` → `demo/hand.jpg`. Stages: `block shape beds rig nails pose material scene render`. The cage is about 820 verts and the steps are generated from an anatomy table.
+
+**Anatomy targets** (adult, about 19 cm from the wrist crease to the middle fingertip):
+- The palm is about as long as the middle finger. Width: about 8.5 cm across the knuckles, narrowing to a 5.5 × 3.5 cm oval wrist.
+- Finger lengths: middle > ring ≈ index > little. Segment ratios are about 1 : 0.7 : 0.5. Girth is about 1.8–2 cm at the base, tapering to about 1.4 cm at the tip.
+- The knuckle row is an **arc**, with the middle knuckle highest and farthest out.
+- The thumb comes off a thenar mass low on the radial side and turns 45–90° (its nail faces partly sideways). It is thicker than the fingers (about 2.2 cm).
+- The palm is a **wedge**: about 3 cm thick at the heel and about 2 cm at the knuckles. Its cross-section is a flattened lens (domed back, padded palm side), never a box with vertical sides.
+
+**Build:**
+1. Box palm → `cut` columns so each finger gets a **2×2 face patch** (an 8-sided ring), with 2 mm gap columns between the patches (webs).
+2. Move each finger column back by its knuckle-arc offset **before** extruding (rigid moves; select with a generous normal threshold, because a neighbour's falloff tilts faces out of `ny>0.9`).
+3. Extrude the fingers from a table: 3 loops per joint, knuckle loops scaled up, shafts slightly down. Push the palm-side pads per segment, and lift the tip ring so the pad sits below a flatter nail side.
+4. Webs: pull the inner base verts forward and toward the palm, so the web sits about ⅓ of the way up the first segment.
+5. Thumb: an 8-ring from the radial face. Bend each segment's cap with `rotate` + axis. Build the thenar mass with `connected` falloff moves.
+6. Shape: relax the slab (only the loops before a cap: relaxing a cap collapses it into a lens), then a dorsal dome, a cupped palm, thenar/hypothenar pads.
+7. **Pose through a rig** (armature from the same table joints, auto weights, a curl increasing toward the little finger: index 10/16/10°, little 23/33/19°). Keep the mesh fingers straight and parallel so selections stay exact.
+
+**Nails:**
+- On the hand: a nail bed (inset 0.9 mm, push in 0.5 mm, NailBed material).
+- One nail plate: a rounded rectangle, curved across, SOLIDIFY 0.6 mm + SUBSURF. Make linked dups per finger, point each one along its finger, `place` from the top with `align`, at bed depth + plate thickness (shallower and the fold hides it). Parent it rigidly to the distal bone.
+- A nail lies on the **back** of the last segment, covering its front half and ending 1–2 mm past the tip (✗ first attempt: caps on the very ends of the fingertips).
+- Free edge: only slightly paler than the plate. Too white and sharp reads as a French manicure (✗).
+
+**The critique path that got it from mannequin to hand** (user ratings in quotes):
+- "2/5 sausages": a flat slab palm as wide as the wrist, uniform thin tube fingers with wide gaps, the thumb a stub.
+- "better but uhm": still a plank in the side view and a boxy wrist → curl + profile mattered most.
+- "looks blocky": vertical palm sides, a step at the knuckle row, a flat wrist stump.
+
+**Still open:** joint creases and knuckle wrinkles, tendons and veins, a lunula, redness on knuckles and fingertips, a clearer thumb knuckle. Those need sculpting or normal/bump maps beyond these recipes.
+
 ## Pose, topology, and what's still out of scope
 - Model in an **A-pose** (arms ~30–45° down) if it will be rigged. Keep a loop at each joint (knee, elbow) and 3 loops around a bend.
 - Stylised limbs: a 4-face ring (square) + SUBSURF reads fine. For realistic limbs and faces you need 8-face rings and edge loops around the eyes and mouth. That's sculpt or retopo territory and not covered by these recipes yet.

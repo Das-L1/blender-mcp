@@ -742,7 +742,11 @@ def op_place(a, ctx):
         else:
             o.location = new
         if a.get("align"):
-            o.rotation_euler = nor_w.to_track_quat("Z", "Y").to_euler()
+            # minimal rotation of the object's current Z onto the normal: keeps its yaw/roll (a nail's free edge stays forward)
+            mw = o.matrix_world.copy()
+            q = (mw.to_3x3().normalized() @ Vector((0, 0, 1))).rotation_difference(nor_w)
+            R = q.to_matrix().to_4x4() @ Matrix.LocRotScale(None, mw.to_quaternion(), None)
+            o.matrix_world = Matrix.LocRotScale(new, R.to_quaternion(), mw.to_scale())  # mw.translation is stale here
         ctx["touched"].add(o.name)
         out.append(f"{o.name} → {vec(new)}")
     return f"placed on {tgt.name} from {side}: " + ", ".join(out)

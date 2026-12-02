@@ -21,6 +21,8 @@ Before calling tools, write the plan as a short recipe. Example: "cylinder → i
 | crisp product / hard-surface | box cage → BEVEL (2–3 seg, before SUBSURF) or support loops (`cut`) / `crease` |
 | repeats (slats, teeth, bolts, columns) | ARRAY (`offset`, `along` curve, `around` pivot) or `dup` linked at a list of positions |
 | lathe (vase, bottle, wheel, glass) | `profile` (few points) → `spin 360` or SCREW |
+| limbs, fingers, tails growing out of a body | a 2×2 face patch (→ 8-sided ring) → `extrude` chain with a loop per joint (joint loops wider than the shafts). Leave a gap column between neighbouring patches |
+| realistic anatomy (hands, faces, bodies) | measurements in a table → generated steps; pose it through a rig BEFORE judging (see characters.md) |
 | tubes, cables, handles, rails | curve + `bevel` depth |
 | shells, panels, cloth-ish | plane/partial mesh + SOLIDIFY |
 | layer on a surface (icing, paint, armour) | dup (copied) → delete the part you don't want → SHRINKWRAP target + SOLIDIFY |
@@ -40,6 +42,8 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `look` after every stage. It returns an image, so actually study it. Use `mode:"cage"` to see the editable topology and `wire` for the final mesh. Compare proportions to the real object. Fix the big shapes first, details last.
 - `check` before calling anything done, and fix every ✗.
 - Final quality pass: a camera + lights + `look mode:"render"` (or an EEVEE render through `python`). Then critique yourself honestly, the way you'd critique someone else's render: washed-out colours (try view look "AgX - Punchy"), framing, surfaces too perfect (add noise bump or small proportional imperfections), scale of details. Do one more pass.
+- **Judge organic subjects posed.** A dead-flat, straight hand or body reads as a mannequin no matter how good the details are. Curl or pose it (rig + `pose`) before critiquing realism, and check the SIDE view: a flat plank profile is the most common failure.
+- Close-ups of small parts: `look {obj:[…whole…], focus:"Nail", isolate:false}` frames the small part while still showing its surroundings.
 - Tell the user what's still weak, not just what worked.
 
 ## 4. Gotchas
@@ -53,15 +57,20 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - "Still looks like a box" under SUBSURF → CAST modifier (sphere, 0.3–0.6) before SUBSURF.
 - **Contact rule:** parts must touch or sink into what they attach to. After recessing or extruding a surface, recompute where it really is now. Verify joints with an isolated close-up `look`.
 - Centre arrays: put the first copy at −(n−1)·step/2.
+- Proportional edits on parts that sit close together (fingers, teeth, toes): add `connected:true`, or the falloff drags the neighbour along through empty space.
+- `rotate` with `axis` is true axis-angle. Twist a diagonal limb around its own direction with `{"rotate":15,"axis":[dx,dy,dz],"pivot":[joint]}`.
+- Intersect selections: `"sel and z<0"` keeps only the selected elements that match.
+- `place align:true` tilts the part onto the surface normal but keeps its yaw: point it the right way (e.g. a nail's free edge toward the fingertip) before placing.
+- Scale light energy to the subject: area lights sized for a 1 m prop (60 W at 0.6 m) blow out a 20 cm hand. Use ~5 W key / 5 W rim / 1 W fill.
 - BOOLEAN shorthand is `"operation":"difference"` (`op` is the op name).
 - `python` is the escape hatch (bpy, bmesh, D, C, Vector preloaded; the last expression is returned). Use it for render settings and one-offs, not for modelling.
 
 ## References (read when relevant)
 - `references/animation.md`: armature from joint points, auto weights vs rigid bones, IK feet, walk cycle as waves + keyed foot path, root motion without foot sliding, filmstrip checks, video export.
 - `references/architecture.md`: symmetric buildings via MIRROR about the world origin, massing layers, boolean windows with glass transfer, columns/pediments/stairs, glass dome + spiral ramp, setting and camera.
-- `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, pose and topology limits.
+- `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, a realistic hand (anatomy table, fingers, webs, nails, the critique path), pose and topology limits.
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
 - `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.
 - `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
 - `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
-- Runnable demos in the repo's `demo/` folder: `character.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.
+- Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.

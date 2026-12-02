@@ -71,6 +71,8 @@ def _lint(o):
     # object level
     if any(s < 0 for s in o.scale):
         issues.append("• negative scale (normals/bevel/solidify may flip). Fine for linked mirror-instances")
+    elif any(abs(s - 1) > 1e-4 for s in o.scale) and any(t in mods for t in ("BEVEL", "SOLIDIFY", "ARRAY", "WIREFRAME")) and getattr(o.data, "users", 1) > 1:
+        issues.append(f"• scale {vec(o.scale)} on a shared (linked) mesh with BEVEL/SOLIDIFY: widths scale per axis, can't apply. Fine if the thickness axis is 1")
     elif any(abs(s - 1) > 1e-4 for s in o.scale) and any(t in mods for t in ("BEVEL", "SOLIDIFY", "ARRAY", "WIREFRAME")):
         issues.append(f"✗ unapplied scale {vec(o.scale)} with BEVEL/SOLIDIFY/ARRAY → uneven widths. Fix: build apply_transform")
     if nf and not any(p.use_smooth for p in me.polygons) and (has_sub or nf > 200):

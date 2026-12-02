@@ -46,6 +46,13 @@ Fewer cage verts are easier to shape. Add resolution with SUBSURF, not by hand. 
 - Follow with `relax 1–3, factor 0.3` on the area to even out pinching.
 - Real things aren't perfect: 3–5 subtle pushes beat any noise modifier for silhouettes.
 
+## Limbs out of a body (✓ hand, fox)
+- Extrude from a **2×2 face patch** → an 8-sided ring that stays round under SUBSURF. A single face gives a 4-sided ring, which is fine only for stylised limbs.
+- Neighbouring limbs need a gap column of faces between their patches, or the webs pinch.
+- Do rigid setbacks (arcs, staggered bases) **before** extruding. Afterwards, every move drags the whole chain.
+- `relax` on a region that includes an end cap collapses the cap into a lens. Relax only the loops before it.
+- Proportional moves near another limb: `connected:true`.
+
 ## Things the cage must not have
 `check` catches all of these:
 - non-manifold edges

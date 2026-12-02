@@ -28,6 +28,7 @@ Always drive procedural textures from `TexCoord.Object` (not UV) unless the mesh
 ## Light and render (what made the renders look good)
 - **Colour management:** set `view_settings.look = "AgX - Punchy"`. The default AgX is pastel and washed out, and was the biggest single improvement on the donut.
 - **Light:** a big AREA key (size 2–6, about 45° from front-top) + a dimmer cool fill/rim from the other side + a dark-grey world (not black). Metals and glass need something to reflect: a brighter world (≈0.15) or an HDRI.
+- **Light energy scales with the subject:** the same AREA light at the same relative distance needs far less power for small objects. A 20 cm hand: ~5 W key, 5 W rim, 1 W fill (60 W blew it out).
 - **Ground:** always put the object on a surface (plane or plate). Floating objects with no contact shadow look fake.
 - **Camera:** lens 50–60, about 20–35° from above, leave margin. Check the framing first with `look` or a quick render. The first donut render cut off the plate.
 - **EEVEE:** `taa_render_samples` 48–64. Glass and refraction need `scene.eevee.use_raytracing = True` and `material.use_raytrace_refraction = True`.

@@ -148,8 +148,28 @@ class Ed:
             return (mn + mx) / 2
         raise ToolError("pivot: median|origin|bounds|[x,y,z]")
 
-    def transform(self, fn, verts, falloff=None):
-        """fn(co, weight) -> new co. falloff = proportional radius (smooth). Mirror-clipped axes stay on the plane."""
+    def _connected_dist(self, verts, limit):
+        """geodesic distance along edges from the selection (original positions), up to limit — 'connected only'."""
+        import heapq
+        dist = {v: 0.0 for v in verts}
+        h = [(0.0, i, v) for i, v in enumerate(verts)]
+        heapq.heapify(h)
+        n = len(h)
+        while h:
+            d, _, v = heapq.heappop(h)
+            if d > dist.get(v, 1e30):
+                continue
+            for e in v.link_edges:
+                u = e.other_vert(v)
+                nd = d + (self._orig.get(u, u.co) - self._orig.get(v, v.co)).length
+                if nd < limit and nd < dist.get(u, 1e30):
+                    dist[u] = nd; n += 1
+                    heapq.heappush(h, (nd, n, u))
+        return dist
+
+    def transform(self, fn, verts, falloff=None, connected=False):
+        """fn(co, weight) -> new co. falloff = proportional radius (smooth); connected = only verts linked to the
+        selection by edges, distance measured along the surface. Mirror-clipped axes stay on the plane."""
         if self.clip:
             inner = fn
             def fn(c, w, inner=inner):
@@ -161,7 +181,13 @@ class Ed:
         vs = set(verts)
         for v in verts:
             v.co = fn(v.co.copy(), 1.0)
-        if falloff:
+        if falloff and connected:
+            for v, dist in self._connected_dist(verts, falloff).items():
+                if v in vs:
+                    continue
+                t = 1 - dist / falloff
+                v.co = fn(v.co.copy(), t * t * (3 - 2 * t))
+        elif falloff:
             # proportional edit: distances measured against the ORIGINAL selected positions
             kd = kdtree.KDTree(len(verts))
             for i, v in enumerate(verts):
@@ -219,7 +245,9 @@ def step(ed, s):
     bm = ed.bm
     keys = [k for k in s if k not in ("mode", "add", "sub", "space", "individual", "segments", "profile", "pivot",
                                        "falloff", "depth", "smooth", "axis", "at", "n", "abs", "steps", "center",
-                                       "angle", "factor", "repeat", "even", "clamp", "closed", "vector", "material")]
+                                       "angle", "factor", "repeat", "even", "clamp", "closed", "vector", "material", "connected")]
+    if not keys and isinstance(s.get("profile"), (list, tuple)):
+        keys = ["profile"]  # "profile" is bevel's shape param unless it's a point list (the profile verb)
     if len(keys) != 1:
         raise ToolError(f"each step needs exactly one verb key, got {list(s)}")
     k, v = keys[0], s[keys[0]]
@@ -403,20 +431,28 @@ def step(ed, s):
         fo = s.get("falloff")
         if k == "move":
             d = Vector(v)
-            ed.transform(lambda c, w: c + d * w, verts, fo)
+            ed.transform(lambda c, w: c + d * w, verts, fo, connected=s.get("connected", False))
             return f"move {len(verts)}v by {vec(d)}" + (f" falloff {num(fo)}" if fo else "")
         piv = ed.pivot(s.get("pivot"), verts)
         if k == "scale":
             sv = Vector(v) if isinstance(v, (list, tuple)) else Vector((v, v, v))
-            ed.transform(lambda c, w: piv + Vector(((c - piv)[i] * (1 + (sv[i] - 1) * w) for i in range(3))), verts, fo)
+            ed.transform(lambda c, w: piv + Vector(((c - piv)[i] * (1 + (sv[i] - 1) * w) for i in range(3))), verts, fo,
+                         connected=s.get("connected", False))
             return f"scale {len(verts)}v by {vec(sv)} about {vec(piv)}"
         if k == "rotate":
-            ang = Vector(v) if isinstance(v, (list, tuple)) else _axis(s.get("axis", "z")) * float(v)
-            def rot(c, w):
-                R = Euler([math.radians(a * w) for a in ang]).to_matrix()
-                return piv + R @ (c - piv)
-            ed.transform(rot, verts, fo)
-            return f"rotate {len(verts)}v {vec(ang)}° about {vec(piv)}"
+            if isinstance(v, (list, tuple)):  # euler degrees XYZ
+                ang = Vector(v)
+                def rot(c, w):
+                    return piv + Euler([math.radians(a * w) for a in ang]).to_matrix() @ (c - piv)
+                desc = f"{vec(ang)}°"
+            else:  # true axis-angle: any axis vector (e.g. along a finger to twist it)
+                ax = _axis(s.get("axis", "z")).normalized()
+                deg = float(v)
+                def rot(c, w):
+                    return piv + Matrix.Rotation(math.radians(deg * w), 3, ax) @ (c - piv)
+                desc = f"{num(deg)}° around {vec(ax)}"
+            ed.transform(rot, verts, fo, connected=s.get("connected", False))
+            return f"rotate {len(verts)}v {desc} about {vec(piv)}"
         # align: {"align": {"z": 1.0}} or {"align": "z"} (flatten to mean)
         tgt = v if isinstance(v, dict) else {v: None}
         for a, p in tgt.items():
