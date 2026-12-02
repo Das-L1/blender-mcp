@@ -1,0 +1,112 @@
+"""check: mesh-quality + workflow lint, with actionable hints."""
+import bpy, bmesh, math
+from mathutils import kdtree
+from ..util import ToolError, get_objs, num, vec, short
+
+
+def _lint(o):
+    issues, info = [], []
+    me = o.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.normal_update()
+    nv, nf = len(bm.verts), len(bm.faces)
+    info.append(f"{nv}v {nf}f")
+    mods = [m.type for m in o.modifiers if m.show_viewport]
+    has_sub = "SUBSURF" in mods or "MULTIRES" in mods
+    nm = [e for e in bm.edges if not e.is_manifold and not e.is_boundary]
+    bd = [e for e in bm.edges if e.is_boundary]
+    if nm:
+        issues.append(f"✗ {len(nm)} non-manifold edges (3+ faces share an edge: internal faces / bad extrude). Fix: mesh select nonmanifold → inspect/delete")
+    if bd and "MIRROR" not in mods and "SOLIDIFY" not in mods:
+        issues.append(f"• {len(bd)} boundary (open) edges — fine for planes/shells, otherwise holes. Fix: mesh fill holes")
+    loose_v = [v for v in bm.verts if not v.link_edges]
+    loose_e = [e for e in bm.edges if not e.link_faces]
+    if loose_v or loose_e:
+        issues.append(f"✗ loose geometry: {len(loose_v)} verts, {len(loose_e)} wire edges. Fix: select them and delete")
+    if nv:
+        kd = kdtree.KDTree(nv)
+        for i, v in enumerate(bm.verts):
+            kd.insert(v.co, i)
+        kd.balance()
+        size = max(o.dimensions) or 1
+        dup = sum(1 for v in bm.verts if len(kd.find_range(v.co, size * 1e-5)) > 1) // 2
+        if dup:
+            issues.append(f"✗ ~{dup} duplicate vertex pairs (overlapping geometry). Fix: mesh merge 0.0001")
+    zero = [f for f in bm.faces if f.calc_area() < 1e-10]
+    if zero:
+        issues.append(f"✗ {len(zero)} zero-area faces. Fix: mesh dissolve/merge")
+    ngons = [f for f in bm.faces if len(f.verts) > 4]
+    tris = [f for f in bm.faces if len(f.verts) == 3]
+    if ngons:
+        sev = "✗" if has_sub else "•"
+        issues.append(f"{sev} {len(ngons)} ngons" + (" under SUBSURF → pinching/artifacts. Fix: cut support loops or inset+fill grid" if has_sub else " (OK on flat caps; avoid on curved/deforming areas)"))
+    if tris and has_sub and len(tris) > nf * 0.05:
+        issues.append(f"• {len(tris)} triangles under SUBSURF can pinch; prefer quads")
+    # normals consistency: compare with a recalculated copy
+    bm2 = bm.copy()
+    bmesh.ops.recalc_face_normals(bm2, faces=list(bm2.faces))
+    flipped = sum(1 for a, b in zip(bm.faces, bm2.faces) if a.normal.dot(b.normal) < 0)
+    bm2.free()
+    if flipped and not bd:
+        issues.append(f"✗ {flipped} faces point inward. Fix: mesh normals")
+    # mirror sanity
+    for m in o.modifiers:
+        if m.type == "MIRROR" and m.show_viewport and m.mirror_object is None:
+            for i, ax in enumerate("XYZ"):
+                if m.use_axis[i]:
+                    cross = sum(1 for v in bm.verts if v.co[i] < -1e-4)
+                    if cross:
+                        issues.append(f"✗ MIRROR {ax}: {cross} verts on the -{ax} side overlap the mirrored copy. Fix: mesh half '+{ax.lower()}'")
+    bm.free()
+    # object level
+    if any(s < 0 for s in o.scale):
+        issues.append("• negative scale (normals/bevel/solidify may flip). Fine for linked mirror-instances")
+    elif any(abs(s - 1) > 1e-4 for s in o.scale) and any(t in mods for t in ("BEVEL", "SOLIDIFY", "ARRAY", "WIREFRAME")):
+        issues.append(f"✗ unapplied scale {vec(o.scale)} with BEVEL/SOLIDIFY/ARRAY → uneven widths. Fix: build apply_transform")
+    if nf and not any(p.use_smooth for p in me.polygons) and (has_sub or nf > 200):
+        issues.append("• all faces flat-shaded on a curved/subdivided mesh → faceted look. Fix: build shade smooth (angle 30)")
+    if has_sub:
+        sub_i = mods.index("SUBSURF") if "SUBSURF" in mods else 99
+        bev_before = any(t == "BEVEL" for t in mods[:sub_i])
+        try:
+            crease = me.attributes.get("crease_edge")
+            has_crease = crease is not None and any(d.value > 0 for d in crease.data)
+        except Exception:
+            has_crease = False
+        if nv <= 64 and not bev_before and not has_crease:
+            issues.append("• SUBSURF on a very low-poly cage with no support loops/crease/bevel → turns into a blob. "
+                          "If edges should stay crisp: add BEVEL (segments 2-3) before SUBSURF, cut support loops, or crease edges")
+        for i, t in enumerate(mods):
+            if t == "BEVEL" and i > sub_i:
+                issues.append("• BEVEL after SUBSURF bevels the dense mesh (slow, ugly). Usually move BEVEL before SUBSURF")
+    if "MIRROR" in mods and mods.index("MIRROR") > min((mods.index(t) for t in ("SUBSURF", "BEVEL") if t in mods), default=99):
+        issues.append("✗ MIRROR should come before SUBSURF/BEVEL in the stack (seam at the centre otherwise). Fix: build mod index 0")
+    try:
+        dg = bpy.context.evaluated_depsgraph_get()
+        ev = o.evaluated_get(dg).data
+        ev.calc_loop_triangles()
+        info.append(f"final {short(len(ev.loop_triangles))} tris")
+    except Exception:
+        pass
+    return issues, info
+
+
+def check(args):
+    objs = get_objs(args["obj"]) if args.get("obj") else [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
+    if not objs:
+        raise ToolError("no mesh objects to check")
+    out = []
+    clean = 0
+    for o in objs:
+        if o.type != "MESH":
+            out.append(f"{o.name}: {o.type} (skipped)")
+            continue
+        issues, info = _lint(o)
+        if issues:
+            out.append(f"{o.name} ({', '.join(info)}):")
+            out += ["  " + i for i in issues]
+        else:
+            clean += 1
+            out.append(f"{o.name} ({', '.join(info)}): clean ✓")
+    return "\n".join(out)

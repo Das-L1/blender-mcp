@@ -1,0 +1,102 @@
+"""Server instructions (the modelling mindset) and tool schemas. Shared by every MCP client."""
+
+INSTRUCTIONS = """Blender MCP: you are modelling inside a live Blender session. Model the way a skilled Blender artist does, not like a vertex-list generator.
+
+MINDSET
+- Never type out vertex coordinate lists to make a shape. Start from a primitive, then shape it with modifiers and a few edit steps. A good model is typically 5-30 operations, not 500 numbers.
+- Non-destructive first: MIRROR (symmetry, clip on) > edit cage > BEVEL (crisp hard edges, segments 2-3) > SUBSURF (smooth organic forms) > SOLIDIFY/ARRAY/CURVE/SCREW/BOOLEAN for structure. Keep the stack editable; apply only when necessary.
+- Symmetric object: mesh {"half":"+x"} then mod MIRROR axis X. Model one side only.
+- Repetition = ARRAY (offset / along a curve / around an empty) or linked duplicates (build dup with at:[[..],[..]]) or collection instances. Never copy-paste geometry.
+- Lathe shapes (vase, bottle, wheel): mesh profile (a few points) + spin, or SCREW modifier.
+- Pipes/cables/rails: a curve with bevel depth. Panels/shells: plane + SOLIDIFY.
+- Crisp-but-smooth (product/hard-surface): low-poly cage + BEVEL before SUBSURF, or support loops (mesh cut) / crease.
+- Organic: subdivided cage + proportional moves (falloff) + relax. Never sculpt by numbers.
+- Size things in real units (metres). Apply scale before BEVEL/SOLIDIFY (build apply_transform). Smooth-shade curved surfaces (build shade angle 30).
+- Set materials with a colour early: it makes renders readable.
+
+LOOP: change → look → fix. Call `look` after every meaningful step (it returns the image to you) and `check` before calling something done. Be honest about what the render shows; compare against the target, fix proportions first, details last.
+
+CONVENTIONS: Z is up, front view looks along +Y (object faces -Y). Angles are DEGREES everywhere. Colours accept "#rrggbb". Object names are exact; errors list close matches. "$" = the last object created in a build call.
+Use `api` to look up exact names of modifier props, nodes and operators for THIS Blender version instead of guessing. `python` is the escape hatch for anything else (bpy, bmesh, D, C, Vector preloaded; last expression is returned).
+"""
+
+TOOLS = [
+    {
+        "name": "scene",
+        "description": "Compact outline of the file: collections, objects (type, transform, dimensions, poly counts, modifier stack, materials), selection, bounds. Start here.",
+        "inputSchema": {"type": "object", "properties": {
+            "filter": {"type": "string", "description": "glob on object names, e.g. 'Chair*'"},
+            "limit": {"type": "integer"}, "tris": {"type": "boolean", "description": "evaluate final tri counts (default true)"}}},
+    },
+    {
+        "name": "inspect",
+        "description": "Details of one object: transform, world bounds, mesh stats (tris/ngons/smooth), every modifier with its non-default settings, geometry-node inputs, materials, uv/vgroups/shapekeys. verts:true dumps coordinates of small meshes.",
+        "inputSchema": {"type": "object", "properties": {"obj": {"type": "string"}, "verts": {"type": "boolean"}}, "required": ["obj"]},
+    },
+    {
+        "name": "build",
+        "description": """Run a batch of object-level ops in one call (one undo step). Stops at the first error and reports what was applied. Each op is {"op": ..., ...}:
+add: type cube|uv_sphere|ico_sphere|cylinder|cone|circle|plane|grid|torus|monkey|empty_mesh|curve|text|empty|light|camera, name, size (dimensions, number or [x,y,z]; scales the MESH so object scale stays 1), radius, depth, segments, rings, at, rot, scale, parent, collection, material, smooth, replace. curve: points [[x,y,z]..], spline bezier|poly|nurbs, cyclic, bevel, bevel_res. text: body, extrude. light: light POINT|SUN|AREA|SPOT, energy, color. camera: lens, look_at.
+mod: obj, type (MIRROR SUBSURF BEVEL ARRAY SOLIDIFY BOOLEAN CURVE SCREW SIMPLE_DEFORM SHRINKWRAP DISPLACE WELD NODES … any), name; adds, or updates if it exists. Shorthands: MIRROR axis "X"/"XY", clip, about; SUBSURF levels; ARRAY count, offset [rel], gap [abs], along CURVE_OBJ, around [pivot] (radial), merge; BOOLEAN with OBJ|COLLECTION, op difference|union|intersect (cutter auto-hidden); CURVE curve; SIMPLE_DEFORM method twist|bend|taper|stretch, angle, axis; NODES group, inputs {name: value}. Any other key = modifier property (e.g. width, segments, thickness, count). index = stack position.
+unmod: obj, name. apply: obj, mod (name|'all').
+set: obj or id ('materials:Red'|'world'|'scene'), props {path: value} e.g. {"location":[0,0,1], "rot":[0,0,45], "data.bevel_depth":0.02, "modifiers[\\"Bevel\\"].width":0.01}.
+apply_transform: obj, scale, rotation, location. origin: obj, to center|bottom|median|world|[x,y,z].
+dup: obj, linked (default true), at [x,y,z] or list of positions, rot, mirror 'x', name.
+parent: obj (name|list), to. join: obj list, into. delete: obj (name|list|glob).
+material: name, color, metallic, roughness, emission, emission_strength, alpha, transmission, coat, inputs {Principled input: value}, assign obj|list, faces 'select expr' (assign to matching faces only).
+shade: obj, smooth (default true), angle (deg, sharp edges above it). convert: obj, to MESH|CURVE. collection: name, obj, parent. instance: collection, at (list ok). select: obj, active. mode: obj, mode OBJECT|EDIT. mesh: obj, steps [...] (same as the mesh tool).
+Object refs accept exact names, '$' (last created), '@selected', globs 'Leg*'.""",
+        "inputSchema": {"type": "object", "properties": {"ops": {"type": "array", "items": {"type": "object"}}}, "required": ["ops"]},
+    },
+    {
+        "name": "mesh",
+        "description": """Edit a mesh's cage with semantic selection, never vertex indices. steps run in order; selection carries over between steps and calls (it is stored in the mesh). One verb per step:
+select: python expression over element centres/normals, or all|none|invert|boundary|nonmanifold|linked. mode faces|edges|verts (default faces), add/sub true to extend/subtract, space local|world. Vars: x y z, nx ny nz (normal), fx fy fz (0..1 position within mesh bounds), xmin..zmax, i; faces: area sides mat smooth; edges: len dx dy dz (|direction|) angle (face angle deg) boundary manifold seam sharp; verts: valence boundary. Helpers near(a,b,tol) between(a,lo,hi) abs min max.
+  e.g. {"select":"nz>0.9"} top faces · {"select":"fz>0.95","mode":"verts"} · {"select":"angle>40","mode":"edges"} hard edges · {"select":"abs(x)<0.01","mode":"edges"} centre loop
+grow/shrink n · extrude distance (along normal per island) or [x,y,z], individual · inset thickness, depth, individual · bevel width, segments, profile (edges or verts) · cut {axis, n} evenly spaced loops or {axis, at:[0..1 fractions], abs} or {co,no} plane (adds loops; selected=true limits to selection) · half "+x"|"-y"… keeps that side (pair with MIRROR) · subdivide cuts · move [x,y,z] · scale f|[x,y,z] · rotate [deg x,y,z] | deg + axis · align {"z":0} or "z" (flatten) — transforms take pivot median|origin|bounds|[x,y,z] and falloff R (proportional editing, smooth) · delete faces|verts|edges|only_faces|true · dissolve true | angle (limited dissolve) · merge dist · bridge (two selected edge loops), segments · fill true|grid|holes · flip · normals (recalc) · crease 0..1 · sharp bool · seam bool · shade smooth|flat · relax iterations, factor · set_material slot|name · spin degrees, axis, steps, center (lathe the selection) · duplicate [offset] · connect (join selected verts) · profile [[x,y,z]…] closed (small edge chain to spin/extrude — the ONLY time you write coordinates).""",
+        "inputSchema": {"type": "object", "properties": {"obj": {"type": "string"}, "steps": {"type": "array", "items": {"type": "object"}}}, "required": ["obj", "steps"]},
+    },
+    {
+        "name": "nodes",
+        "description": """Build or read any node tree. tree: material:NAME | world | geo:OBJECT (creates the NODES modifier + group if missing) | group:NAME.
+nodes {id: {type: 'ShaderNodeTexNoise', in: {socket: value}, props: {attr: value}, at:[x,y]}} creates (id becomes node name) or edits existing nodes by name (e.g. 'Principled BSDF', 'Group Input'). links ['noise.Fac -> bsdf.Roughness', 'a -> b' (first sockets), 'mr.1 -> out.0' (indices)]. unlink, remove, clear (keeps outputs), interface [{name, type float|int|vector|color|object|material|geometry…, out, default, min, max}] for group sockets. read:true dumps the tree. New nodes are auto-laid-out. Use api {node:...} to see a node's sockets.""",
+        "inputSchema": {"type": "object", "properties": {
+            "tree": {"type": "string"}, "nodes": {"type": "object"}, "links": {"type": "array", "items": {"type": "string"}},
+            "unlink": {"type": "array", "items": {"type": "string"}}, "remove": {"type": "array", "items": {"type": "string"}},
+            "clear": {"type": "boolean"}, "interface": {"type": "array", "items": {"type": "object"}}, "read": {"type": "boolean"},
+            "modifier": {"type": "string"}, "group": {"type": "string"}}, "required": ["tree"]},
+    },
+    {
+        "name": "look",
+        "description": "SEE the result: renders a contact sheet and returns the image. Default 4 views front/right/top (orthographic) + persp, auto-framed, isolated to obj if given. mode solid (studio light + cavity, material colours) | wire (solid + final topology) | cage (solid + base-mesh edges) | render (scene engine & materials, slow) | viewport (screenshot of the user's Blender view; view front|top|persp…, frame). views: any of front back left right top bottom persp persp_back persp_low persp_top or [rx,ry,rz]. size px per tile, zoom, xray, colors false = grey clay.",
+        "inputSchema": {"type": "object", "properties": {
+            "obj": {"type": ["string", "array"]}, "mode": {"type": "string"}, "views": {"type": ["array", "string"]},
+            "size": {"type": "integer"}, "zoom": {"type": "number"}, "xray": {"type": "boolean"}, "colors": {"type": "boolean"},
+            "isolate": {"type": "boolean"}, "save": {"type": "string"}, "view": {"type": "string"}, "frame": {"type": "boolean"}}},
+    },
+    {
+        "name": "check",
+        "description": "Mesh-quality + workflow lint with fix hints: non-manifold, loose/duplicate verts, zero faces, flipped normals, ngons under subsurf, mirror overlap, unapplied scale, flat shading, blobby subsurf (no support loops), wrong stack order. Run before calling a model done.",
+        "inputSchema": {"type": "object", "properties": {"obj": {"type": ["string", "array"]}}},
+    },
+    {
+        "name": "api",
+        "description": "Look up THIS Blender version's API instead of guessing: search 'loop cut' (ops/modifiers/nodes/types) · type 'BevelModifier' (props with types, enums, ranges) · node 'GeometryNodeDistributePointsOnFaces' (sockets + defaults) · operator 'mesh.knife_project' (args) · modifiers:true.",
+        "inputSchema": {"type": "object", "properties": {"search": {"type": "string"}, "type": {"type": "string"}, "node": {"type": "string"},
+                                                          "operator": {"type": "string"}, "modifiers": {"type": "boolean"}}},
+    },
+    {
+        "name": "python",
+        "description": "Escape hatch: run Python in Blender (persistent namespace; bpy bmesh mathutils Vector Matrix Euler math np D C preloaded). The last expression's value is returned, print() output too. One undo step. Prefer build/mesh/nodes for modelling.",
+        "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]},
+    },
+    {
+        "name": "session",
+        "description": "action: undo|redo (steps) · history · save (path?, copy:true = checkpoint without switching file) · open path · new (empty) · import path (glb gltf fbx obj stl ply usd abc svg vrm, options) · export path (same formats; obj list = selection only, options).",
+        "inputSchema": {"type": "object", "properties": {"action": {"type": "string"}, "path": {"type": "string"}, "steps": {"type": "integer"},
+                                                          "copy": {"type": "boolean"}, "empty": {"type": "boolean"}, "obj": {"type": ["string", "array"]},
+                                                          "options": {"type": "object"}}, "required": ["action"]},
+    },
+]
+
+MUTATING = {"build", "mesh", "nodes", "python"}

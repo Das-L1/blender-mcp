@@ -1,0 +1,58 @@
+# Blender MCP — built for how an AI should model
+
+![donut built entirely by an AI through this MCP](demo/donut.png)
+
+*The classic donut, built by Claude through this MCP in about 60 operations: torus + proportional lumps, shrink-wrapped icing with drips, and geometry-nodes sprinkles. Watch it build: [demo/donut_build.mp4](demo/donut_build.mp4) · [demo/mug_build.mp4](demo/mug_build.mp4)*
+
+An MCP server that lives **inside Blender** (a normal add-on, no fork). It runs over HTTP on `127.0.0.1:9877/mcp` with a bearer token from `~/.config/blender-mcp/token`. Any MCP client can use it: Claude Code, Gemini, or a local model.
+
+## Why it's different
+Most Blender MCPs hand the model `exec(python)`. The model then types out hundreds of vertex coordinates and gets rough low-poly blobs. This server's tools speak the **artist workflow** instead:
+
+| tool | what it's for |
+|---|---|
+| `scene` / `inspect` | compact, token-lean state: transforms, dimensions, poly counts, the modifier stack in one line |
+| `build` | **batched** object ops in one call and one undo step: primitives sized in metres, modifier stack with shorthands (mirror, subsurf, bevel, array along curve or radial, boolean, NODES inputs…), linked duplicates, instances, materials, transforms |
+| `mesh` | edit the cage with **semantic selection**: `{"select":"nz>0.9"}`, `{"select":"angle>40","mode":"edges"}`, `fz>0.9`. Then extrude, inset, bevel, cut loops, half + mirror, proportional move (falloff), spin, bridge, crease… No vertex indices. |
+| `nodes` | any node tree (material, world, geometry nodes) from `{nodes, links:["a.Out -> b.In"]}` |
+| `look` | renders a 4-view contact sheet (ortho + perspective, auto-framed) and **returns the image** to the model. Modes: solid / wire / cage / render / viewport |
+| `check` | lint with fix hints: non-manifold, doubles, flipped normals, ngons under subsurf, mirror overlap, unapplied scale, blobby subsurf, wrong stack order |
+| `api` | introspects *this* Blender version (modifier props, node sockets, operators), so names aren't guessed |
+| `python` | escape hatch, REPL-style |
+| `session` | undo/redo, save (checkpoint copies), open, new, import/export glb/fbx/obj/stl/usd/vrm… |
+
+The modelling mindset (modifier-first, look after every step, never type out coordinate lists) is sent as the MCP server **instructions**, so every client gets it.
+
+Errors explain themselves and suggest fixes ("unknown property 'segmnts'. Did you mean: segments?"). Batches stop at the first failure and report what was applied.
+
+## AI presence in the viewport
+In GUI mode the AI has its own visible presence. Your mouse and selection are never touched.
+- **Selection box with handles** (PowerPoint-style) that glides to whatever the AI is working on, plus a small orange cursor and a badge with a custom tool icon, the step name and its result.
+- **AI-coloured highlights** on the faces and edges it selects.
+- **Animate** (on by default): each step plays out in about 0.15 s. Extrudes grow, insets slide in, loop cuts slide into place, new objects pop in, and modifier values (bevel width, thickness, array count, subsurf levels…) ramp up. See `demo/mug_build.mp4`.
+- Sidebar (N) > MCP: toggles for the AI cursor and Animate, a speed slider, and a live log.
+- `overlay.S['capture'] = '/some/dir'` saves every animation frame (`demo/record.py` uses this to make a video).
+
+## Run
+```sh
+blender-mcp [file.blend]              # GUI Blender + add-on from this repo (sidebar N > MCP tab)
+blender-mcp --headless [file.blend]   # no window; look still renders
+```
+Permanent install: `./make-zip.sh`, then drag `blender_mcp.zip` into Blender (it's an extension; it auto-starts the server). Use either the zip or the launcher, not both.
+
+Client setup (already done for Claude Code, user scope):
+```sh
+claude mcp add --scope user --transport http blender http://127.0.0.1:9877/mcp \
+  --header "Authorization: Bearer $(cat ~/.config/blender-mcp/token)"
+```
+The sidebar panel has a copy button for this command.
+
+## Skill (for Claude Code)
+`skill/blender-modeling/` teaches the agent the workflow: plan in operations, which technique fits which shape, batch builds, look-check-fix, an honest self-critique pass, and gotchas. It also includes worked recipes (`references/recipes.md`).
+```sh
+ln -s "$PWD/skill/blender-modeling" ~/.claude/skills/blender-modeling
+```
+
+## Dev
+`demo/donut_1..4.py` and `demo/record.py` rebuild the demos against a running Blender. `./dev-restart.sh` restarts a headless dev server. `./dev-gui.sh` restarts a throwaway GUI Blender (factory settings, no splash). `./mcpc.py TOOL '{json}'` calls a tool from the shell.
+Code: `blender_mcp/server.py` (MCP + main-thread dispatch), `guide.py` (instructions + schemas), `tools/*.py`.

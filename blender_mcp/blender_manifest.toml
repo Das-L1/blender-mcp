@@ -1,0 +1,12 @@
+schema_version = "1.0.0"
+id = "blender_mcp"
+version = "0.1.0"
+name = "Blender MCP (AI modelling)"
+tagline = "MCP server for AI agents: modifier-first modelling, semantic selection, renders it can see"
+maintainer = "Lu"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+[permissions]
+network = "Hosts a local MCP server on 127.0.0.1 for AI agents"
+files = "Writes renders to the temp dir, saves/imports/exports files on request"
