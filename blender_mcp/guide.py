@@ -11,7 +11,7 @@ MINDSET
 - Pipes/cables/rails: a curve with bevel depth. Panels/shells: plane + SOLIDIFY.
 - Crisp-but-smooth (product/hard-surface): low-poly cage + BEVEL before SUBSURF, or support loops (mesh cut) / crease.
 - Organic: subdivided cage + proportional moves (falloff) + relax. Never sculpt by numbers.
-- Size things in real units (metres). Apply scale before BEVEL/SOLIDIFY (build apply_transform). Smooth-shade curved surfaces (build shade angle 30).
+- Attachments (eyes, buttons, screws, handles) go ON the final surface: `build place` raycasts onto the evaluated mesh. Never eyeball contact from cage coordinates.\n- Size things in real units (metres). Apply scale before BEVEL/SOLIDIFY (build apply_transform). Smooth-shade curved surfaces (build shade angle 30).
 - Set materials with a colour early: it makes renders readable.
 
 LOOP: change → look → fix. Call `look` after every meaningful step (it returns the image to you) and `check` before calling something done. Be honest about what the render shows; compare against the target, fix proportions first, details last.
@@ -40,7 +40,7 @@ add: type cube|uv_sphere|ico_sphere|cylinder|cone|circle|plane|grid|torus|monkey
 mod: obj, type (MIRROR SUBSURF BEVEL ARRAY SOLIDIFY BOOLEAN CURVE SCREW SIMPLE_DEFORM SHRINKWRAP DISPLACE WELD NODES … any), name; adds, or updates if it exists. Shorthands: MIRROR axis "X"/"XY", clip, about; SUBSURF levels; ARRAY count, offset [rel], gap [abs], along CURVE_OBJ, around [pivot] (radial), merge; BOOLEAN with OBJ|COLLECTION, operation difference|union|intersect (cutter auto-hidden); CURVE curve; SIMPLE_DEFORM method twist|bend|taper|stretch, angle, axis; NODES group, inputs {name: value}. Any other key = modifier property (e.g. width, segments, thickness, count). index = stack position.
 unmod: obj, name. apply: obj, mod (name|'all').
 set: obj or id ('materials:Red'|'world'|'scene'), props {path: value} e.g. {"location":[0,0,1], "rot":[0,0,45], "data.bevel_depth":0.02, "modifiers[\\"Bevel\\"].width":0.01}.
-apply_transform: obj, scale, rotation, location. origin: obj, to center|bottom|median|world|[x,y,z].
+place: obj (list ok), on TARGET, from front|back|left|right|top|bottom|[vector], offset (+ out / − sink in), align (Z to normal) — snaps attachments onto the target's FINAL surface (after SUBSURF/CAST/etc.). Use it for eyes, noses, buttons, screws, handles.\nground: obj (list/glob = one group), z (default 0) — drops the group so its lowest FINAL point touches the floor.\napply_transform: obj, scale, rotation, location. origin: obj, to center|bottom|median|world|[x,y,z].
 dup: obj, linked (default true), at [x,y,z] or list of positions, rot, mirror 'x', name.
 parent: obj (name|list), to. join: obj list, into. delete: obj (name|list|glob).
 material: name, color, metallic, roughness, emission, emission_strength, alpha, transmission, coat, inputs {Principled input: value}, assign obj|list, faces 'select expr' (assign to matching faces only).

@@ -42,6 +42,9 @@ class Ed:
         self.mode = "FACE"  # every call starts in face mode; select steps switch with "mode"
         self.log = []
         self.M = o.matrix_world.copy()
+        # MIRROR with clip: verts on the mirror plane must stay on it (like Blender's edit-mode clipping)
+        self.clip = sorted({i for m in o.modifiers if m.type == "MIRROR" and m.use_clip and m.mirror_object is None
+                            for i in range(3) if m.use_axis[i]})
 
     # -------------------------------------------------------------- selection
     def elems(self, mode=None):
@@ -146,7 +149,15 @@ class Ed:
         raise ToolError("pivot: median|origin|bounds|[x,y,z]")
 
     def transform(self, fn, verts, falloff=None):
-        """fn(co, weight) -> new co. falloff = proportional radius (smooth)."""
+        """fn(co, weight) -> new co. falloff = proportional radius (smooth). Mirror-clipped axes stay on the plane."""
+        if self.clip:
+            inner = fn
+            def fn(c, w, inner=inner):
+                n = inner(c.copy(), w)
+                for i in self.clip:
+                    if abs(c[i]) < 1e-5:
+                        n[i] = 0.0
+                return n
         vs = set(verts)
         for v in verts:
             v.co = fn(v.co.copy(), 1.0)

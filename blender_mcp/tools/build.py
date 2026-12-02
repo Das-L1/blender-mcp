@@ -707,7 +707,59 @@ def op_mesh(a, ctx):
     return "mesh " + a.get("obj", ctx.get("last", "")) + ":\n    " + r.replace("\n", "\n    ")
 
 
-OPS = {"add": op_add, "mod": op_mod, "unmod": op_unmod, "apply": op_apply, "set": op_set,
+SIDES = {"front": (0, -1, 0), "back": (0, 1, 0), "left": (-1, 0, 0), "right": (1, 0, 0), "top": (0, 0, 1), "bottom": (0, 0, -1),
+         "-y": (0, -1, 0), "+y": (0, 1, 0), "-x": (-1, 0, 0), "+x": (1, 0, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+
+
+def op_place(a, ctx):
+    """Snap objects onto another object's FINAL (evaluated) surface: ray from the given side through the object's
+    current position. Fixes floating/buried attachments after SUBSURF/CAST/SHRINKWRAP change the real surface."""
+    tgt = get_obj(a["on"], ctx)
+    side = a.get("from", "front")
+    d = Vector(SIDES[side]) if isinstance(side, str) else Vector(side).normalized()
+    if isinstance(side, str) and side not in SIDES:
+        raise err_unknown("side", side, SIDES.keys())
+    dg = bpy.context.evaluated_depsgraph_get()
+    te = tgt.evaluated_get(dg)
+    inv = te.matrix_world.inverted()
+    size = max(tgt.dimensions) * 4 + 10
+    out = []
+    for o in get_objs(a.get("obj"), ctx):
+        p = o.matrix_world.translation.copy()
+        origin_w = p + d * size          # start outside on that side, shoot back inward
+        ow, dw = inv @ origin_w, (inv.to_3x3() @ (-d)).normalized()
+        hit, loc, nor, _ = te.ray_cast(ow, dw)
+        if not hit:
+            raise ToolError(f"place: ray from {side} through {o.name} misses {tgt.name}; move {o.name} over the surface first")
+        loc_w = te.matrix_world @ loc
+        nor_w = (te.matrix_world.to_3x3().inverted().transposed() @ nor).normalized()
+        new = loc_w + nor_w * float(a.get("offset", 0.0))
+        if o.parent:
+            o.matrix_world.translation = new
+        else:
+            o.location = new
+        if a.get("align"):
+            o.rotation_euler = nor_w.to_track_quat("Z", "Y").to_euler()
+        ctx["touched"].add(o.name)
+        out.append(f"{o.name} → {vec(new)}")
+    return f"placed on {tgt.name} from {side}: " + ", ".join(out)
+
+
+def op_ground(a, ctx):
+    """Move objects (as one group) so the lowest point of their FINAL geometry sits at z (default 0)."""
+    objs = get_objs(a.get("obj"), ctx)
+    b = world_bounds(objs)
+    if b is None:
+        raise ToolError("ground: no geometry")
+    dz = float(a.get("z", 0.0)) - b[0].z
+    for o in objs:
+        if o.parent is None or o.parent not in objs:
+            o.location.z += dz
+        ctx["touched"].add(o.name)
+    return f"grounded {len(objs)} objects: moved {num(dz)} m (lowest point now z={num(float(a.get('z', 0.0)))})"
+
+
+OPS = {"ground": op_ground, "place": op_place, "add": op_add, "mod": op_mod, "unmod": op_unmod, "apply": op_apply, "set": op_set,
        "apply_transform": op_apply_transform, "origin": op_origin, "dup": op_dup, "parent": op_parent,
        "join": op_join, "delete": op_delete, "material": op_material, "shade": op_shade, "convert": op_convert,
        "collection": op_collection, "instance": op_instance, "select": op_select, "mode": op_mode, "mesh": op_mesh}
