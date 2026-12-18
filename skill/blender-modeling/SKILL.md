@@ -33,6 +33,7 @@ Before calling tools, write the plan as a short recipe. Example: "cylinder → i
 Size everything in real metres. Z is up, and the front of an object faces −Y. Angles are degrees.
 
 ## 2. Build in batches
+- **Stages, not one shot.** Main shape → secondary parts → details → materials → light, with a `look` and fixes after each. Roughly 3–15 related ops per batch: smaller when the result is hard to predict (organic, booleans, posing), bigger for proven routine work. Never script a whole model blind in one `python` call.
 - Use one `build` call per logical stage (e.g. "dough", "icing"). It's one undo step and shows the user a smooth animated sequence. Use `mesh` steps inside it (`{"op":"mesh","obj":..,"steps":[..]}`).
 - Select by meaning: `nz>0.9` (top faces), `fz>0.95` (top 5 %), `angle>40` mode edges (hard edges), `boundary`, `near(atan2(y,x),0.6,0.15)` (an angular sector), `x*x+y*y<0.5` (inner ring). If a select matches 0, the result prints the bounds, so adjust the expression.
 - Every new `select` defaults to faces. Pass `"mode":"edges"` or `"verts"` explicitly.

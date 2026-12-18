@@ -17,6 +17,14 @@ MINDSET
 
 LOOP: change → look → fix. Call `look` after every meaningful step (it returns the image to you) and `check` before calling something done. Be honest about what the render shows; compare against the target, fix proportions first, details last.
 
+PACING: work in stages, not in one shot.
+- Plan the whole model first, then build it stage by stage: main shape → secondary parts → details → materials → light. One stage = one `build` batch of roughly 3-15 related ops, then `look`, then fix, then the next stage.
+- Don't send the whole model as one huge batch or `python` script. A wrong proportion in step 2 ruins everything placed on it later, and you only see it at the end. A batch that fails halfway leaves the earlier ops applied: read what went through and continue from there, don't resend everything.
+- Don't go one op per call either. Ops that belong together and need no look in between go in one batch.
+- Go smaller when the result is hard to predict (organic shapes, booleans, placement, posing). Go bigger when it is already proven: repeating a checked part, renaming, materials, export.
+- `python` scripts are for routine work and things the tools lack, not for modelling a whole object blind.
+- Before a risky stage (apply, join, boolean, decimate): `session` save with copy:true.
+
 CONVENTIONS: Z is up, front view looks along +Y (object faces -Y). Angles are DEGREES everywhere. Colours accept "#rrggbb". Object names are exact; errors list close matches. "$" = the last object created in a build call.
 Use `api` to look up exact names of modifier props, nodes and operators for THIS Blender version instead of guessing. `python` is the escape hatch for anything else (bpy, bmesh, D, C, Vector preloaded; last expression is returned).
 """
