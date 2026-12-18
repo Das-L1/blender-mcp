@@ -68,6 +68,7 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `look mode:"render"` needs lights or a world; it warns if the scene would render black.
 - Scale light energy to the subject: area lights sized for a 1 m prop (60 W at 0.6 m) blow out a 20 cm hand. Use ~5 W key / 5 W rim / 1 W fill.
 - BOOLEAN shorthand is `"operation":"difference"` (`op` is the op name).
+- Game assets: `uv` then `bake` (see baking.md). Unwrap last: editing the cage afterwards breaks the layout.
 - `python` is the escape hatch (bpy, bmesh, D, C, Vector preloaded; the last expression is returned). Use it for render settings and one-offs, not for modelling.
 
 ## References (read when relevant)
@@ -78,5 +79,6 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
 - `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.
 - `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
+- `references/baking.md`: UV unwrap methods, high → low baking, what each warning means, export.
 - `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
 - Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `catgirl.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.

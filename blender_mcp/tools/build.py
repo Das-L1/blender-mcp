@@ -825,6 +825,8 @@ OPS = {"ground": op_ground, "place": op_place, "add": op_add, "mod": op_mod, "un
        "collection": op_collection, "instance": op_instance, "select": op_select, "mode": op_mode, "mesh": op_mesh}
 from . import rig as _rig
 OPS.update(_rig.OPS)
+from . import uv as _uv
+OPS.update(_uv.OPS)
 
 
 class _Tracked(dict):

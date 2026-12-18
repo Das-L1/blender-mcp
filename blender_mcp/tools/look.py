@@ -142,6 +142,9 @@ def look(args):
     mode = args.get("mode", "solid")
     if mode == "viewport":
         return _viewport(args)
+    if mode == "uv":
+        from .uv import look_uv
+        return look_uv(args, _compose, args.get("save") or os.path.join(OUTDIR, f"uv_{int(time.time() * 1000) % 10**8}.png"))
     sc = bpy.context.scene
     objs = get_objs(args.get("obj")) if args.get("obj") else [o for o in sc.objects if o.visible_get() and o.type in ("MESH", "CURVE", "FONT", "SURFACE", "META", "CURVES", "POINTCLOUD", "VOLUME", "GREASEPENCIL", "EMPTY")]
     if not objs:

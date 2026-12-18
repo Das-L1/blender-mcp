@@ -326,7 +326,9 @@ def step(ed, s):
                     off = vecv if vecv is not None else f.normal * dist
                     for x in f.verts:
                         x.co += off
-                bmesh.ops.delete(bm, geom=faces, context="FACES_ONLY")
+                stale = [f for f in faces if f.is_valid and f not in new]  # newer Blenders already removed them
+                if stale:
+                    bmesh.ops.delete(bm, geom=stale, context="FACES_ONLY")
                 ed.set_sel(new, "FACE")
                 return f"extrude individual: {len(new)} faces"
             caps = []
@@ -586,6 +588,8 @@ def step(ed, s):
         ed.set_sel(es, "EDGE")
         return f"profile: {len(pts)} verts as an edge chain (spin/extrude/fill it)"
 
+    if k in ("unwrap", "uv", "bake"):
+        raise ToolError("unwrapping and baking are build ops: build {op:'uv', obj, method} / {op:'bake', obj, maps}")
     raise ToolError(f"unknown mesh step '{k}'. Steps: select grow shrink extrude inset bevel cut half subdivide move scale rotate align "
                     "delete dissolve merge bridge fill flip normals crease sharp seam shade relax set_material spin duplicate connect profile")
 
