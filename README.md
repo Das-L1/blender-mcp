@@ -22,14 +22,14 @@ Most Blender MCPs hand the model `exec(python)`. The model then types out hundre
 | tool | what it's for |
 |---|---|
 | `scene` / `inspect` | compact, token-lean state: transforms, dimensions, poly counts, the modifier stack in one line |
-| `build` | **batched** object ops in one call and one undo step: primitives sized in metres, modifier stack with shorthands (mirror, subsurf, bevel, array along curve or radial, boolean, NODES inputs…), linked duplicates, instances, materials, transforms |
+| `build` | **batched** object ops in one call and one undo step: primitives sized in metres, modifier stack with shorthands (mirror, subsurf, bevel, array along curve or radial, boolean, NODES inputs…), linked duplicates, instances, materials, transforms. Keys an op doesn't use are reported (`⚠ ignored: 'colour' (did you mean color?)`), never silently dropped; SUBSURF past ~2M faces is refused unless `force:true` |
 | `mesh` | edit the cage with **semantic selection**: `{"select":"nz>0.9"}`, `{"select":"angle>40","mode":"edges"}`, `fz>0.9`. Then extrude, inset, bevel, cut loops, half + mirror, proportional move (falloff), spin, bridge, crease… No vertex indices. |
 | `nodes` | any node tree (material, world, geometry nodes) from `{nodes, links:["a.Out -> b.In"]}` |
-| `look` | renders a 4-view contact sheet (ortho + perspective, auto-framed) and **returns the image** to the model. Modes: solid / wire / cage / render / viewport |
-| `check` | lint with fix hints: non-manifold, doubles, flipped normals, ngons under subsurf, mirror overlap, unapplied scale, blobby subsurf, wrong stack order |
+| `look` | renders a 4-view contact sheet (ortho + perspective, auto-framed) and **returns the image** to the model. Modes: solid / wire / cage / render / viewport. `views:["camera"]` shows the scene camera's real shot |
+| `check` | lint with fix hints: non-manifold, doubles, flipped normals, ngons under subsurf, mirror overlap, unapplied scale, blobby subsurf, wrong stack order, and **joint gaps**: parts that nearly touch but don't (open gaps and loose fits, measured on the final surfaces) |
 | `api` | introspects *this* Blender version (modifier props, node sockets, operators), so names aren't guessed |
 | `python` | escape hatch, REPL-style |
-| `session` | undo/redo, save (checkpoint copies), open, new, import/export glb/fbx/obj/stl/usd/vrm… |
+| `session` | undo/redo (only real changes become undo steps; read-only calls never do), save (checkpoint copies), open, new, import/export glb/fbx/obj/stl/usd/vrm… |
 
 The modelling mindset (modifier-first, look after every step, never type out coordinate lists) is sent as the MCP server **instructions**, so every client gets it.
 
@@ -58,6 +58,9 @@ claude mcp add --scope user --transport http blender http://127.0.0.1:9877/mcp \
   --header "Authorization: Bearer $(cat ~/.config/blender-mcp/token)"
 ```
 The sidebar panel has a copy button for this command.
+
+## Known issues
+- **Vulkan GPU backend (Blender 5.x):** drawing a SUBSURF result is very slow on some drivers (about 10 s for 130k faces that draw in 0.01 s as a plain mesh), so every edit to a dense subdivided object stalls the GUI. If builds feel stuck, try Preferences > System > GPU Backend: OpenGL.
 
 ## Skill (for Claude Code)
 `skill/blender-modeling/` teaches the agent the workflow: plan in operations, which technique fits which shape, batch builds, look-check-fix, an honest self-critique pass, and gotchas. It also includes worked recipes (`references/recipes.md`).

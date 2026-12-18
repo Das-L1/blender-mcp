@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "blender_mcp"
-version = "0.1.0"
+version = "0.3.0"
 name = "Blender MCP (AI modelling)"
 tagline = "MCP server for AI agents: modifier-first modelling, semantic selection, renders it can see"
 maintainer = "Lu"

@@ -36,7 +36,17 @@ def python(args):
         except Exception:
             tb = traceback.format_exc().splitlines()
             # keep the user-code frames only
-            keep = [l for l in tb if "<mcp>" in l or not l.startswith("  File")]
+            keep, skip = [], False
+            for l in tb:
+                if l.startswith("  File"):
+                    skip = "<mcp>" not in l
+                    if skip:
+                        continue
+                elif skip and l.startswith("    "):
+                    continue  # source line of a server-internal frame
+                else:
+                    skip = False
+                keep.append(l)
             print("\n".join(keep[-12:]))
             return {"text": (buf.getvalue()[-6000:]).rstrip(), "error": True}
     out = buf.getvalue()
@@ -76,10 +86,17 @@ def session(args):
             raise ToolError("undo/redo needs the GUI (headless has no undo stack). Use save/open checkpoints instead")
         n = int(args.get("steps", 1))
         g = gui_context()
+        op = bpy.ops.ed.undo if a == "undo" else bpy.ops.ed.redo
+        done = 0
         with bpy.context.temp_override(window=g[0], area=g[1], region=g[2]):
             for _ in range(n):
-                (bpy.ops.ed.undo if a == "undo" else bpy.ops.ed.redo)()
-        return f"{a} ×{n}"
+                if not op.poll():
+                    break
+                op()
+                done += 1
+        if not done:
+            raise ToolError(f"nothing to {a}" + (" (redo history is cleared by any new change)" if a == "redo" else ""))
+        return f"{a} ×{done}" + (f" (only {done} of {n} available)" if done < n else "")
     if a == "history":
         if bpy.app.background:
             return "headless: no undo history"
@@ -113,6 +130,8 @@ def session(args):
         return "new file" + (" (empty)" if args.get("empty", True) else "")
     if a == "import":
         p = os.path.expanduser(args["path"])
+        if not os.path.isfile(p):
+            raise ToolError(f"no such file {p}")
         ext = os.path.splitext(p)[1].lower()
         if ext not in IMPORTERS:
             raise ToolError(f"no importer for {ext}: {list(IMPORTERS)}")

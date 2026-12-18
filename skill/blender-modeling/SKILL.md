@@ -41,8 +41,8 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 
 ## 3. Look, check, fix (mandatory)
 - `look` after every stage. It returns an image, so actually study it. Use `mode:"cage"` to see the editable topology and `wire` for the final mesh. Compare proportions to the real object. Fix the big shapes first, details last.
-- `check` before calling anything done, and fix every ✗.
-- Final quality pass: a camera + lights + `look mode:"render"` (or an EEVEE render through `python`). Then critique yourself honestly, the way you'd critique someone else's render: washed-out colours (try view look "AgX - Punchy"), framing, surfaces too perfect (add noise bump or small proportional imperfections), scale of details. Do one more pass.
+- `check` before calling anything done, and fix every ✗. That includes **joint gaps**: parts that join must overlap (insert one into the other: a pipe ends *inside* the collar, a handle sinks into the mug). A hairline gap or a rod floating loose in a hole reads as broken; hidden interpenetration never does.
+- Final quality pass: a camera + lights + `look mode:"render" views:["camera"] isolate:false` (the real shot) (or an EEVEE render through `python`). Then critique yourself honestly, the way you'd critique someone else's render: washed-out colours (try view look "AgX - Punchy"), framing, surfaces too perfect (add noise bump or small proportional imperfections), scale of details. Do one more pass.
 - **Judge organic subjects posed.** A dead-flat, straight hand or body reads as a mannequin no matter how good the details are. Curl or pose it (rig + `pose`) before critiquing realism, and check the SIDE view: a flat plank profile is the most common failure.
 - Close-ups of small parts: `look {obj:[…whole…], focus:"Nail", isolate:false}` frames the small part while still showing its surroundings.
 - Tell the user what's still weak, not just what worked.

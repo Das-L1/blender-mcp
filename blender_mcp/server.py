@@ -45,6 +45,18 @@ def run_tool(name, args):
     image = None
     overlay.busy(name, True)
     _pre_event(name, args or {})
+    changed = [0]
+    watch = name in guide.MUTATING and not bpy.app.background
+    if watch:
+        # only push an undo step if the call really changed data: a read-only python call or a
+        # batch that failed before applying anything must not eat an undo step
+        try:
+            bpy.context.view_layer.update()  # flush updates pending from earlier calls
+        except Exception:
+            pass
+        def _changed(scene, depsgraph):
+            changed[0] += 1
+        bpy.app.handlers.depsgraph_update_post.append(_changed)
     try:
         r = HANDLERS[name](args or {})
         if isinstance(r, dict):
@@ -55,13 +67,28 @@ def run_tool(name, args):
             is_err = True  # partially applied; the text says which ops went through
     except ToolError as e:
         text, is_err = f"error: {e}", True
+    except RuntimeError as e:
+        # bpy operator failures ("Operator ... poll() failed", "Error: ...") are user-facing, not crashes
+        traceback.print_exc()
+        msg = str(e).strip().removeprefix("Error:").strip().splitlines()
+        text, is_err = f"error in {name}: {msg[0] if msg else type(e).__name__}", True
     except Exception as e:
-        tb = traceback.format_exc().splitlines()
-        text, is_err = f"internal error in {name}: {type(e).__name__}: {e}\n" + "\n".join(tb[-6:]), True
+        traceback.print_exc()  # full trace stays in Blender's console
+        tb = [l for l in traceback.format_exc().splitlines() if l.strip()]
+        text, is_err = f"internal error in {name}: {type(e).__name__}: {e}\n" + "\n".join(tb[-3:-1]), True
+    if watch:
+        try:
+            bpy.context.view_layer.update()
+        except Exception:
+            pass
+        try:
+            bpy.app.handlers.depsgraph_update_post.remove(_changed)
+        except ValueError:
+            pass
     overlay.busy(name, False)
     if is_err:
         overlay.event("error", "delete", detail=text.splitlines()[-1][:70] if text else "")
-    if name in guide.MUTATING:
+    if name in guide.MUTATING and (changed[0] or bpy.app.background):
         undo_push(f"{name}")
     content = [{"type": "text", "text": text}]
     if image and os.path.exists(image):
@@ -142,7 +169,7 @@ def handle(msg):
             pv = params.get("protocolVersion")
             res = {"protocolVersion": pv if pv in PROTOCOLS else PROTOCOLS[1],
                    "capabilities": {"tools": {"listChanged": False}},
-                   "serverInfo": {"name": "blender", "title": "Blender (AI modelling)", "version": "0.1.0"},
+                   "serverInfo": {"name": "blender", "title": "Blender (AI modelling)", "version": "0.3.0"},
                    "instructions": guide.INSTRUCTIONS + f"\nBlender {bpy.app.version_string}, {'headless' if bpy.app.background else 'GUI session (the user can see your changes live)'}."}
         elif method == "ping":
             res = {}

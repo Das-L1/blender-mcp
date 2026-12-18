@@ -27,7 +27,7 @@ def make_mesh(kind, a):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     seg = int(a.get("segments", 32))
-    r = float(a.get("radius", 1.0))
+    r = float(a.get("radius", a.get("radius1", 1.0)))
     if kind == "cube":
         bmesh.ops.create_cube(bm, size=2.0, calc_uvs=True)
     elif kind == "uv_sphere":
@@ -211,6 +211,36 @@ def _modtype(t):
     return up
 
 
+FACE_BUDGET = 2_000_000  # evaluated faces; past this the GUI freezes for minutes on every update
+
+
+def _subsurf_budget(o, m, a):
+    """Refuse a SUBSURF that would explode the face count (each level ×4) unless force:true."""
+    if a.get("force") or o.type != "MESH":
+        return
+    same = [x for x in o.modifiers if x.type == "SUBSURF"]
+    if m is None and "type" in a:
+        try:
+            if _modtype(a["type"]) != "SUBSURF":
+                return
+        except ToolError:
+            return
+        m = same[0] if len(same) == 1 and not a.get("new") and not a.get("name") else None
+    elif m is None or m.type != "SUBSURF":
+        return
+    lv = int(a.get("levels", m.levels if m else MOD_DEFAULTS["SUBSURF"]["levels"]))
+    old = m.levels if (m and m.show_viewport) else 0
+    if lv <= old:
+        return
+    faces = len(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)
+    est = faces * 4 ** (lv - old)
+    if est > FACE_BUDGET:
+        ok = max((l for l in range(old, lv + 1) if faces * 4 ** (l - old) <= FACE_BUDGET), default=old)
+        raise ToolError(f"SUBSURF levels {lv} on '{o.name}' ≈ {est / 1e6:.1f}M faces ({faces} now × 4^{lv - old}) — that freezes "
+                        f"Blender for minutes. Use levels ≤ {ok}, a lower-poly cage, or render_levels for the final render "
+                        f"(pass force:true to do it anyway)")
+
+
 GROW = {"width": 0.0, "thickness": 0.0, "count": 1, "levels": 0, "strength": 0.0, "angle": 0.0, "factor": 0.0,
         "screw_offset": 0.0, "offset": 0.0, "merge_threshold": None}
 
@@ -227,6 +257,7 @@ def op_mod(a, ctx):
     o = get_obj(a.get("obj"), ctx)
     name = a.get("name")
     m = o.modifiers.get(name) if name else None
+    _subsurf_budget(o, m, a)
     created = False
     if m is None:
         if "type" not in a:
@@ -323,7 +354,7 @@ def op_mod(a, ctx):
         if ins:
             done += set_gn_inputs(m, ins)
     # ---- generic props: everything left that isn't a control key
-    control = {"op", "obj", "type", "name", "new", "index", "props", "bisect", "keep_relative", "count_from"}
+    control = {"op", "obj", "type", "name", "new", "index", "props", "bisect", "keep_relative", "count_from", "force"}
     generic = {k: v for k, v in a.items() if k not in control}
     generic.update(a.get("props", {}))
     if generic:
@@ -743,7 +774,7 @@ def op_place(a, ctx):
         ow, dw = inv @ origin_w, (inv.to_3x3() @ (-d)).normalized()
         hit, loc, nor, _ = te.ray_cast(ow, dw)
         if not hit:
-            raise ToolError(f"place: ray from {side} through {o.name} misses {tgt.name}; move {o.name} over the surface first")
+            raise ToolError(f"ray from {side} through {o.name} misses {tgt.name}; move {o.name} over the surface first")
         loc_w = te.matrix_world @ loc
         nor_w = (te.matrix_world.to_3x3().inverted().transposed() @ nor).normalized()
         new = loc_w + nor_w * float(a.get("offset", 0.0))
@@ -796,13 +827,64 @@ from . import rig as _rig
 OPS.update(_rig.OPS)
 
 
+class _Tracked(dict):
+    """Op args that remember which keys the op read, so keys it never looked at (typos, unsupported options)
+    are reported instead of silently ignored. Bulk access (items/keys/iteration) counts as reading everything."""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.used = {"op"}
+    def get(self, k, d=None):
+        self.used.add(k); return super().get(k, d)
+    def __getitem__(self, k):
+        self.used.add(k); return super().__getitem__(k)
+    def __contains__(self, k):
+        self.used.add(k); return super().__contains__(k)
+    def _all(self):
+        self.used.update(super().keys())
+    def items(self):
+        self._all(); return super().items()
+    def keys(self):
+        self._all(); return super().keys()
+    def values(self):
+        self._all(); return super().values()
+    def __iter__(self):
+        self._all(); return super().__iter__()
+    def pop(self, k, *d):
+        self.used.add(k); return super().pop(k, *d)
+    def unused(self):
+        return [k for k in dict.keys(self) if k not in self.used]
+
+
+def _known_keys():
+    import re
+    from ..guide import TOOLS
+    desc = next(t["description"] for t in TOOLS if t["name"] == "build")
+    return sorted(set(re.findall(r"\b[a-z][a-z0-9_]+\b", desc)))
+
+
+def _unused_note(name, a):
+    import difflib
+    bad = a.unused()
+    if not bad:
+        return ""
+    known = _known_keys()
+    parts = []
+    for k in bad:
+        m = difflib.get_close_matches(str(k), known, 2, 0.7)
+        parts.append(f"'{k}'" + (f" (did you mean {' / '.join(m)}?)" if m else ""))
+    return f"  ⚠ ignored: {', '.join(parts)} — not used by {name}" + (f" {a.get('type')}" if name == "add" and dict.get(a, "type") else "")
+
+
 def build(args):
     ops = args.get("ops") or []
     if isinstance(ops, dict):
         ops = [ops]
+    if not ops:
+        raise ToolError('no ops given: pass ops [{"op": "add", ...}, ...]')
     ctx = {"last": None, "touched": set()}
     out = []
     for i, a in enumerate(ops):
+        a = _Tracked(a) if isinstance(a, dict) else a
         name = a.get("op")
         if name not in OPS:
             out.append(f"{i + 1}. ✗ {err_unknown('op', name, OPS.keys())}")
@@ -811,7 +893,7 @@ def build(args):
         try:
             bpy.context.view_layer.update()  # matrices are stale after add/set in the same batch (headless has no redraws)
             res = OPS[name](a, ctx)
-            out.append(f"{i + 1}. {res}")
+            out.append(f"{i + 1}. {res}" + _unused_note(name, a))
             if name != "mesh":
                 tgt = a.get("obj") if isinstance(a.get("obj"), str) and a.get("obj") not in ("$", "@selected") and "*" not in a.get("obj") else ctx.get("last")
                 if name in ("material", "shade") and a.get("assign"):

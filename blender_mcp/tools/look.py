@@ -115,7 +115,7 @@ def _render_tile(sc, path):
 
 
 def _compose(tiles, cols, out):
-    h, w = tiles[0].shape[:2]
+    h, w = max(t.shape[0] for t in tiles), max(t.shape[1] for t in tiles)  # camera tiles may be non-square
     rows = math.ceil(len(tiles) / cols)
     pad = 4
     W, H = cols * w + (cols + 1) * pad, rows * h + (rows + 1) * pad
@@ -123,8 +123,9 @@ def _compose(tiles, cols, out):
     for i, t in enumerate(tiles):
         r, c = divmod(i, cols)
         r = rows - 1 - r  # image rows go bottom-up
-        y, x = pad + r * (h + pad), pad + c * (w + pad)
-        sheet[y:y + h, x:x + w] = t
+        th, tw = t.shape[:2]
+        y, x = pad + r * (h + pad) + (h - th) // 2, pad + c * (w + pad) + (w - tw) // 2
+        sheet[y:y + th, x:x + tw] = t
     img = bpy.data.images.new("_mcp_sheet", W, H, alpha=False)
     img.pixels.foreach_set(sheet.ravel())
     img.filepath_raw = out
@@ -158,6 +159,10 @@ def look(args):
         views = [views]
     size = int(args.get("size", 448 if len(views) > 1 else 768))
     isolate = args.get("isolate", bool(args.get("obj")))
+    user_cam = sc.camera
+    user_res = (sc.render.resolution_x, sc.render.resolution_y)
+    if any(v == "camera" for v in views if isinstance(v, str)) and (user_cam is None or user_cam.type != "CAMERA"):
+        raise ToolError("view 'camera' needs a scene camera: build add camera (look_at …) first")
     st = _save_state(sc)
     hidden, temps = [], []
     world_prev = sc.world
@@ -234,9 +239,24 @@ def look(args):
                 temps.remove(t); me_ = t.data; bpy.data.objects.remove(t, do_unlink=True); bpy.data.meshes.remove(me_)
             if bone_rigs:
                 temps += _bone_sticks(bone_rigs, radius)
+            if vname == "camera":  # the real shot: scene camera, its lens and the scene's aspect ratio
+                cam.matrix_world = user_cam.matrix_world.copy()
+                ud = user_cam.data
+                cam_data.type, cam_data.lens, cam_data.ortho_scale = ud.type, ud.lens, ud.ortho_scale
+                cam_data.sensor_width, cam_data.sensor_fit = ud.sensor_width, ud.sensor_fit
+                cam_data.shift_x, cam_data.shift_y = ud.shift_x, ud.shift_y
+                cam_data.clip_start, cam_data.clip_end = ud.clip_start, ud.clip_end
+                ax, ay = user_res
+                k = size / max(ax, ay)
+                r.resolution_x, r.resolution_y = max(int(ax * k), 16), max(int(ay * k), 16)
+                path = os.path.join(OUTDIR, f"tile_{len(tiles)}.png")
+                tiles.append(_render_tile(sc, path))
+                labels.append(f"camera '{user_cam.name}' {ud.lens:g}mm" + (f" @f{f}" if f is not None else ""))
+                r.resolution_x = r.resolution_y = size
+                continue
             e = VIEWS.get(vname) if isinstance(vname, str) else (list(vname) if isinstance(vname, (list, tuple)) and len(vname) == 3 else None)
             if e is None:
-                raise ToolError(f"view '{vname}' unknown: {list(VIEWS)} or [rx,ry,rz] degrees")
+                raise ToolError(f"view '{vname}' unknown: {list(VIEWS) + ['camera']} or [rx,ry,rz] degrees")
             rot = Euler([math.radians(x) for x in e])
             d = rot.to_matrix() @ Vector((0, 0, -1))
             cam.rotation_euler = rot
@@ -298,8 +318,10 @@ def look(args):
                 bright = True
         emissive = any(getattr(n, "type", "") == "EMISSION" or (n.type == "BSDF_PRINCIPLED" and n.inputs["Emission Strength"].default_value > 0)
                        for m in bpy.data.materials if m.use_nodes and m.node_tree for n in m.node_tree.nodes)
-        if not lights and not bright and not emissive:
-            warn = "⚠ mode render but the scene has NO lights and a black/no world → the image is (nearly) black. Add lights or a world, or use mode solid.\n"
+        if not lights and not bright:
+            warn = ("⚠ mode render but the scene has NO lights and a black/no world → the image is (nearly) black"
+                    + (" apart from the emissive surfaces themselves (emission barely lights neighbours in EEVEE)" if emissive else "")
+                    + ". Add lights or a world, or use mode solid.\n")
     txt = warn + (f"{len(tiles)} views of {', '.join(o.name for o in objs[:6])}{'…' if len(objs) > 6 else ''} ({mode}, {num(time.time() - t0, 1)}s): "
            + "  ".join(layout) + f"\nbounds {vec(mn)}..{vec(mx)} size {vec(ext)}. ortho views: +X right/+Z up in front; "
            "right view looks along -X (+Y to the right); top view +Y up.\n" f"saved {out}")

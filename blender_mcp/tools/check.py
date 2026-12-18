@@ -1,6 +1,6 @@
 """check: mesh-quality + workflow lint, with actionable hints."""
 import bpy, bmesh, math
-from mathutils import kdtree
+from mathutils import kdtree, Vector
 from ..util import ToolError, get_objs, num, vec, short
 
 
@@ -106,6 +106,102 @@ def _lint(o):
     return issues, info
 
 
+def _solid_parts():
+    """Visible objects that render as surfaces: meshes and beveled/extruded curves/text (not cutters or wire helpers)."""
+    out = []
+    for o in bpy.context.scene.objects:
+        if not o.visible_get() or o.display_type in ("WIRE", "BOUNDS"):
+            continue
+        if o.type == "MESH" or (o.type in ("CURVE", "FONT") and (o.data.bevel_depth > 0 or o.data.extrude > 0 or o.data.bevel_object)):
+            out.append(o)
+    return out
+
+
+def _world_bvh(o, dg):
+    from mathutils.bvhtree import BVHTree
+    eo = o.evaluated_get(dg)
+    try:
+        me = eo.to_mesh()
+    except RuntimeError:
+        return None
+    try:
+        mw = eo.matrix_world
+        verts = [mw @ v.co for v in me.vertices]
+        polys = [tuple(p.vertices) for p in me.polygons]
+    finally:
+        eo.to_mesh_clear()
+    if not polys:
+        return None
+    lo = Vector((min(v[i] for v in verts) for i in range(3)))
+    hi = Vector((max(v[i] for v in verts) for i in range(3)))
+    return BVHTree.FromPolygons(verts, polys), verts, lo, hi
+
+
+def _thin(dims):
+    """Smallest non-flat bounding-box dimension (planes count by their extent, not their zero thickness)."""
+    ds = [d for d in dims if d > 1e-6]
+    return min(ds) if ds else 0.0
+
+
+def gaps(objs=None, ratio=0.12, limit=12):
+    """Pairs of parts that almost touch: no surface contact, but closer than ratio × the smaller part's size.
+    Joined parts should overlap (one inserted into the other) — a hairline gap reads as broken."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    parts = _solid_parts()
+    data = {}
+    for o in parts:
+        d = _world_bvh(o, dg)
+        if d:
+            data[o.name] = d
+    focus = {o.name for o in objs} if objs else None
+    names = sorted(data)
+    found = []
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            if focus and a not in focus and b not in focus:
+                continue
+            ta, va, loa, hia = data[a]
+            tb, vb, lob, hib = data[b]
+            size = min((hia - loa).length, (hib - lob).length)
+            # a joint gap is small relative to the thinner part (a 2 cm hover over a floor is not a joint of a 1 cm rod)
+            thin = min(_thin(hia - loa), _thin(hib - lob))
+            tol = max(min(ratio * size, thin), 1e-4)
+            if any(loa[k] > hib[k] + tol or lob[k] > hia[k] + tol for k in range(3)):
+                continue  # bounding boxes too far apart
+            if ta.overlap(tb):
+                continue  # surfaces intersect: joined
+            best = None
+            for src, tree in ((va, tb), (vb, ta)):
+                step = max(1, len(src) // 4000)
+                for v in src[::step]:
+                    hit = tree.find_nearest(v, tol)
+                    if hit[0] is not None and (best is None or hit[3] < best[0]):
+                        best = (hit[3], (v + hit[0]) / 2)
+            if best is None or best[0] < 1e-5:
+                continue  # nothing within tolerance, or touching
+            # the thinner part is the one that enters (rod into collar, pin into hole)
+            if _thin(hia - loa) <= _thin(hib - lob):
+                s_name, t_name, lo, hi = a, b, lob, hib
+            else:
+                s_name, t_name, lo, hi = b, a, loa, hia
+            at = best[1]
+            inside = all(lo[k] <= at[k] <= hi[k] for k in range(3))
+            found.append((best[0], at, inside, s_name, t_name))
+    found.sort(key=lambda f: f[0])
+    lines = []
+    for d, at, inside, s_name, t_name in found[:limit]:
+        mm, where = d * 1000, f"near ({at.x:.3f}, {at.y:.3f}, {at.z:.3f})"
+        if inside:
+            lines.append(f"  ✗ {s_name} ↔ {t_name}: loose fit, {s_name} reaches into {t_name} but never touches it ({mm:.1f} mm "
+                         f"clearance {where}) — the air gap shows from some angles: thicken/widen {s_name} or narrow {t_name} so they overlap")
+        else:
+            lines.append(f"  ✗ {s_name} ↔ {t_name}: {mm:.1f} mm gap {where} — parts that join should overlap, not just meet: "
+                         f"push one into the other (end curves/pipes inside the part they enter)")
+    if len(found) > limit:
+        lines.append(f"  … {len(found) - limit} more near-miss pairs")
+    return lines
+
+
 def check(args):
     objs = get_objs(args["obj"]) if args.get("obj") else [o for o in bpy.context.scene.objects if o.type == "MESH" and o.visible_get()]
     if not objs:
@@ -123,4 +219,9 @@ def check(args):
         else:
             clean += 1
             out.append(f"{o.name} ({', '.join(info)}): clean ✓")
+    if args.get("gaps", True):
+        g = gaps(None if not args.get("obj") else objs)
+        if g:
+            out.append("joints (parts that nearly touch but don't):")
+            out += g
     return "\n".join(out)
