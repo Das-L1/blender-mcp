@@ -517,6 +517,10 @@ def op_bake(a, ctx):
                 missed = float((px[3::4].reshape(GRID, GRID)[m["mask"]] < 0.5).mean()) if m["mask"].any() else 0.0
             finally:
                 bpy.data.images.remove(probe)
+            if missed > 0.95:
+                raise ToolError("no ray hit the source: source and target must sit in the same place while baking "
+                                f"(target at {tuple(round(x, 2) for x in targets[0].matrix_world.translation)}, source at "
+                                f"{tuple(round(x, 2) for x in sources[0].matrix_world.translation)}); otherwise raise extrusion/depth")
             if missed > 0.01:
                 notes.append(f"⚠ {missed * 100:.0f}% of the UV area missed the source: raise extrusion if it sticks out further than that, "
                              "depth if it lies deeper below the target")
