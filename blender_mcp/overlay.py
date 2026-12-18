@@ -71,7 +71,7 @@ ICON_ALIAS = {"grow": "select", "shrink": "select", "align": "scale", "dissolve"
               "sharp": "crease", "seam": "crease", "set_material": "material", "duplicate": "dup", "connect": "bridge",
               "profile": "spin", "unmod": "mod", "apply": "mod", "set": "mod", "apply_transform": "scale", "origin": "move",
               "parent": "bridge", "join": "merge", "convert": "mod", "collection": "scene", "instance": "dup",
-              "uv": "inset", "bake": "material", "mode": "select", "mesh": "select", "inspect": "look", "build": "add"}
+              "uv": "inset", "cleanup": "scene", "bake": "material", "mode": "select", "mesh": "select", "inspect": "look", "build": "add"}
 
 
 def icon_for(name):

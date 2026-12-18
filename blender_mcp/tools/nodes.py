@@ -126,6 +126,10 @@ def _layout(nt, new_nodes):
     """Place new nodes in columns by link depth (left→right), unless they were given explicit positions."""
     if not new_nodes:
         return
+    if all(n in new_nodes or n.type in ("BSDF_PRINCIPLED", "BACKGROUND", "OUTPUT_MATERIAL", "OUTPUT_WORLD", "GROUP_INPUT", "GROUP_OUTPUT") for n in nt.nodes):
+        from .tidy import place  # the whole tree is ours: lay it out properly
+        place(nt)
+        return
     depth = {n: 0 for n in nt.nodes}
     for _ in range(len(nt.nodes)):
         changed = False
@@ -274,7 +278,9 @@ def nodes(args):
         for l in list(nt.links):
             if l.from_node.name == a and l.to_node.name == b and (asock is None or l.from_socket.name == asock) and (bsock is None or l.to_socket.name == bsock):
                 nt.links.remove(l)
-    _layout(nt, new_nodes)
+    fixed = {k for k, v in (args.get("nodes") or {}).items() if isinstance(v, dict) and "at" in v}
+    if not fixed:
+        _layout(nt, new_nodes)
     if args.get("links") or args.get("nodes"):
         out.append(f"{len(args.get('links', []))} links")
     warn = []

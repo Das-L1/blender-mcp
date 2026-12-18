@@ -23,6 +23,7 @@ PACING: work in stages, not in one shot.
 - Don't go one op per call either. Ops that belong together and need no look in between go in one batch.
 - Go smaller when the result is hard to predict (organic shapes, booleans, placement, posing). Go bigger when it is already proven: repeating a checked part, renaming, materials, export.
 - `python` scripts are for routine work and things the tools lack, not for modelling a whole object blind.
+- When the model is finished: `build cleanup` with sensible groups, so the file is pleasant to open.
 - Before a risky stage (apply, join, boolean, decimate): `session` save with copy:true.
 
 CONVENTIONS: Z is up, front view looks along +Y (object faces -Y). Angles are DEGREES everywhere. Colours accept "#rrggbb". Object names are exact; errors list close matches. "$" = the last object created in a build call.
@@ -56,10 +57,11 @@ pose: obj RIG, bones {Bone: {rot [deg x,y,z] (bone-local), wrot [deg] (about WOR
 anim: obj RIG|any object, length (frames per loop, 24), start 1, fps, waves [{bone ('.' = object), rot|wrot|loc|wloc|scale [amp x,y,z], phase 0..1, harmonic n, offset}] = summed sine motion → smooth looping keys; mirror true adds the *.R twin of each *.L wave half a cycle later (antiphase false = same phase); keys {frame: {bone: {rot,loc,scale}}} explicit keys; cycle (default true with waves), interpolation BEZIER|LINEAR|CONSTANT, clear (default true).
 uv: obj (name|list|glob; a list is packed into ONE shared layout), method smart (default, no seams needed; angle 66) | angle | conformal | min_stretch (these follow seams: pass seam_angle 40 to mark hard edges, or mesh {seam:true}) | cube (size) | cylinder | sphere | lightmap | none (only repack), margin 0.01, pack true, tight true (denser packing for irregular islands, can take seconds to minutes on big meshes), rotate, layer NAME. Reports islands, texture use, overlap. Unwrap the final cage: later mesh edits break the layout.
 bake: obj = target (needs UVs without overlap), from HIGH (name|list|glob; omit = bake the object's own material), maps [normal ao color roughness metallic alpha emission combined], size 1024, dir FOLDER (PNG files; default packed in the .blend), apply true (puts a material with the textures on the target), extrusion (metres the rays start outside the target; default 3% of its size) and depth (how far below its surface they search; default 15%), samples, margin px, directx (flip green), isolate (default true = other objects don't cast AO), name. Cycles, blocks Blender while running: try 512 first.
+cleanup: final polish that never changes the look: lays out every node tree left → right (trees with frames are left alone), groups {COLLECTION: [names or globs]} sorts objects into coloured collections, stage (default true) puts lights + cameras into "Stage", nodes false to skip the trees, purge true deletes unused data-blocks (ask the user first). Run it last.
 dup: obj (name, list or glob), linked (default true), at [x,y,z] or list of positions, rot, mirror 'x' (mirrors location, scale AND rotation), name.
 parent: obj (name|list), to. join: obj list, into. delete: obj (name|list|glob — careful: 'Hood*' also matches 'Hoodie').
 material: name, color, metallic, roughness, emission, emission_strength, alpha, transmission, coat, inputs {Principled input: value}, assign obj|list, faces 'select expr' (assign to matching faces only).
-shade: obj, smooth (default true), angle (deg, sharp edges above it). convert: obj, to MESH|CURVE. collection: name, obj, parent. instance: collection, at (list ok). select: obj, active. mode: obj, mode OBJECT|EDIT. mesh: obj, steps [...] (same as the mesh tool).
+shade: obj, smooth (default true), angle (deg, sharp edges above it). convert: obj, to MESH|CURVE. collection: name, obj, parent. instance: collection, at (list ok), into COLLECTION. select: obj, active. mode: obj, mode OBJECT|EDIT. mesh: obj, steps [...] (same as the mesh tool).
 Object refs accept exact names, '$' (last created), '@selected', globs 'Leg*'.""",
         "inputSchema": {"type": "object", "properties": {"ops": {"type": "array", "items": {"type": "object"}}}, "required": ["ops"]},
     },

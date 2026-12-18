@@ -713,7 +713,7 @@ def op_instance(a, ctx):
     for i, at in enumerate(ats):
         e = bpy.data.objects.new(f"{a.get('name', c.name + '_inst')}.{i + 1:03d}", None)
         e.instance_type = "COLLECTION"; e.instance_collection = c
-        _link(e, a)
+        _link(e, {"collection": a.get("into")} if a.get("into") else {})  # "collection" is the source here
         e.location = at
         if a.get("rot"):
             e.rotation_euler = [math.radians(x) for x in a["rot"]]
@@ -827,6 +827,8 @@ from . import rig as _rig
 OPS.update(_rig.OPS)
 from . import uv as _uv
 OPS.update(_uv.OPS)
+from . import tidy as _tidy
+OPS.update(_tidy.OPS)
 
 
 class _Tracked(dict):

@@ -46,6 +46,7 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - Final quality pass: a camera + lights + `look mode:"render" views:["camera"] isolate:false` (the real shot) (or an EEVEE render through `python`). Then critique yourself honestly, the way you'd critique someone else's render: washed-out colours (try view look "AgX - Punchy"), framing, surfaces too perfect (add noise bump or small proportional imperfections), scale of details. Do one more pass.
 - **Judge organic subjects posed.** A dead-flat, straight hand or body reads as a mannequin no matter how good the details are. Curl or pose it (rig + `pose`) before critiquing realism, and check the SIDE view: a flat plank profile is the most common failure.
 - Close-ups of small parts: `look {obj:[…whole…], focus:"Nail", isolate:false}` frames the small part while still showing its surroundings.
+- Done? `{"op":"cleanup","groups":{"Wood":["Plank*"],"Iron":["Strap*","Rivet*"]}}` tidies node trees and collections without changing the look.
 - Tell the user what's still weak, not just what worked.
 
 ## 4. Gotchas
