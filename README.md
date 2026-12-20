@@ -7,7 +7,7 @@
 
 | ![crate](demo/crate.png) | ![materials](demo/materials.png) | ![character](demo/character.png) |
 |---|---|---|
-| *Hard-surface: panels, boolean vents, screws, mounted handle (`demo/crate.py`)* | *12 tested material recipes (`demo/materials_board.py`)* | *Box-modelled character: mirror, CAST, placed eyes (`demo/character.py`)* |
+| *Hard-surface: panels, boolean vents, screws, mounted handle (`demo/crate.py`)* | *12 tested material recipes (`demo/materials_board.py`)* | *Furry fox: box-modelled body, fused head, about 195k combed strands (`demo/character.py`, `demo/fox_rig.py`)* |
 
 ![treasure chest opening, filling with cartridges and slamming shut in a loop](demo/chest_loop.gif)
 *A seamless loop: hinged lid with anticipation and bounce, 126 rigid-body cartridges baked to keyframes, contents reset while the lid is shut (`demo/chest_loop.py`, [video](demo/chest_loop.mp4)).*

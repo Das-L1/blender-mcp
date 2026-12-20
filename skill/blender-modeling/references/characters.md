@@ -1,6 +1,6 @@
 # Characters and creatures
 
-Worked example (✓ tested): `demo/character.py` → `demo/character.png`, a stylised fox: box-modelled body, separate head with ears, muzzle and eye sockets, placed eyes and nose, curve tail. About 45 ops, cages of 64 + 60 verts.
+Worked example (✓ tested): `demo/character.py` + `demo/fox_rig.py` → `demo/character.png`, `demo/fox_walk.gif`: a furry fox. Box-modelled body (64-vert cage), head fused from 6 ellipsoids, cupped ears, about 195k combed fur strands that follow the rig.
 
 ## Proportions first (head units)
 Measure in head heights (H) before modelling anything:
@@ -30,6 +30,20 @@ Stack: `MIRROR > CAST > SUBSURF`.
 - **Muzzle / snout:** front lower centre face → `extrude` 0.06 → scale y/z only. On the mirror plane, don't scale x (clipping now protects this, but it's still the habit).
 - **Eye sockets:** front outer middle face → `inset` → `extrude` slightly negative.
 - **Colour zones** (muzzle, belly, paws): `material` with `faces` on cage coordinates, e.g. `"y<-0.185 and z<0"`.
+
+## Organic head from fused primitives (✓ fox)
+- Overlap ellipsoids (skull, bridge, muzzle, two cheeks) in one mesh → REMESH voxel (~5 % of the head radius) → SMOOTH factor 0.6 × 9. Faster than box modelling for animal heads, and the muzzle can't look glued on.
+- **Check the side view.** From the front the fox looked finished, while its head floated above the neck and the ear corners hung off the skull. Push the neck and ear bases well inside.
+- A box torso still reads as a box under CAST: pull the cross-section toward an ellipse and narrow the chest.
+- Eyes: ellipsoids sunk into the surface, plus two small emissive catch lights on the **same side** of both eyes.
+
+## Fur that survives animation (✓ fox)
+- One mesh of tapered strands (3 segments, 7 verts). Roots are sampled on the real mesh with numpy; about 195k strands for a 1 m tall fox.
+- One function of position returns colour, comb direction, length and lift, so the skin undercoat and the fur always match. Comb away from the nose, down the body, along the tail.
+- **Custom normals = skin normal.** Raw ribbon normals look like noisy straw.
+- Darken the roots (×0.5), lighten the tips (×1.2), vary each strand ±20 %.
+- Short face fur: scale the root offset with the length, or short strands stay under the skin and the face looks shaved.
+- Rig: copy the blended skin weights of the root triangle to **all 7 verts of a strand**. No shearing and no flicker. Don't scatter hair on the deformed mesh: the roots would swim.
 
 ## Attachments: always onto the FINAL surface (✓ lesson)
 SUBSURF shrinks and CAST inflates the real surface relative to the cage. Cage coordinates lie about where the skin is:
