@@ -9,6 +9,9 @@
 |---|---|---|
 | *Hard-surface: panels, boolean vents, screws, mounted handle (`demo/crate.py`)* | *12 tested material recipes (`demo/materials_board.py`)* | *Box-modelled character: mirror, CAST, placed eyes (`demo/character.py`)* |
 
+![treasure chest opening, filling with cartridges and slamming shut in a loop](demo/chest_loop.gif)
+*A seamless loop: hinged lid with anticipation and bounce, 126 rigid-body cartridges baked to keyframes, contents reset while the lid is shut (`demo/chest_loop.py`, [video](demo/chest_loop.mp4)).*
+
 ![fox walk cycle](demo/fox_walk.gif)
 *The fox, rigged and walking: 19 bones from joint points, auto weights, IK feet on a keyed foot path, body motion as a few sine waves, and root motion matched to the stride so the feet don't slide (`demo/fox_rig.py`, 8 build ops)*
 
