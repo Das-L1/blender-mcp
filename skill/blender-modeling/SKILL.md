@@ -42,8 +42,10 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 
 ## 3. Look, check, fix (mandatory)
 - `look` after every stage. It returns an image, so actually study it. Use `mode:"cage"` to see the editable topology and `wire` for the final mesh. Compare proportions to the real object. Fix the big shapes first, details last.
-- `check` before calling anything done, and fix every ✗. That includes **joint gaps**: parts that join must overlap (insert one into the other: a pipe ends *inside* the collar, a handle sinks into the mug). A hairline gap or a rod floating loose in a hole reads as broken; hidden interpenetration never does.
+- `check` before calling anything done, and fix every ✗. That includes **joint gaps**: parts that join must overlap (insert one into the other: a pipe ends *inside* the collar, a handle sinks into the mug). A hairline gap or a rod floating loose in a hole reads as broken; hidden interpenetration never does. **Look at every kind of joint up close, from a low angle**, on every model with connected parts: the main view hides gaps, and `check` only flags hairline gaps, not parts that hover further away.
+- **Water must be continuous:** it has a hidden source, never cuts through rock or banks, and ends *below* the surface it lands in, with no visible edge. Check source, drop, landing and shoreline up close (environments.md).
 - Final quality pass: a camera + lights + `look mode:"render" views:["camera"] isolate:false` (the real shot) (or an EEVEE render through `python`). Then critique yourself honestly, the way you'd critique someone else's render: washed-out colours (try view look "AgX - Punchy"), framing, surfaces too perfect (add noise bump or small proportional imperfections), scale of details. Do one more pass.
+- **Aim every realism fix.** "Make it more realistic" is not a plan. Name the one spot that looks fakest, pick one technique for exactly that spot, fix it, look again (table in environments.md).
 - **Judge organic subjects posed.** A dead-flat, straight hand or body reads as a mannequin no matter how good the details are. Curl or pose it (rig + `pose`) before critiquing realism, and check the SIDE view: a flat plank profile is the most common failure.
 - Close-ups of small parts: `look {obj:[…whole…], focus:"Nail", isolate:false}` frames the small part while still showing its surroundings.
 - Done? `{"op":"cleanup","groups":{"Wood":["Plank*"],"Iron":["Strap*","Rivet*"]}}` tidies node trees and collections without changing the look.
@@ -76,6 +78,7 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 ## References (read when relevant)
 - `references/animation.md`: armature from joint points, auto weights vs rigid bones, IK feet, walk cycle as waves + keyed foot path, root motion without foot sliding, filmstrip checks, video export.
 - `references/architecture.md`: symmetric buildings via MIRROR about the world origin, massing layers, boolean windows with glass transfer, columns/pediments/stairs, glass dome + spiral ramp, setting and camera.
+- `references/environments.md`: nature and outdoor sets: faceted rock displacement, moss/wetness splatting, alpha-card leaves, Poisson scatter, fractal trees, pool and waterfall, haze/sun shafts/mist, edge wear, and the "what gives it away → technique" table.
 - `references/clothing.md`: garments as shells made from the body (DISPLACE fatten, tight vs loose), folded hems, the layering rule, pleated skirt, hoodie, stockings, stylised hair, anime eyes painted in the shader, cat ears and tail.
 - `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, a realistic hand (anatomy table, fingers, webs, nails, the critique path), pose and topology limits.
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
@@ -83,4 +86,4 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
 - `references/baking.md`: UV unwrap methods, high → low baking, what each warning means, export.
 - `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
-- Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `catgirl.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `topology.py`, `donut_1-4.py`.
+- Runnable demos in the repo's `demo/` folder: `character.py` + `fox_rig.py`, `catgirl.py`, `hand.py`, `parliament.py`, `crate.py`, `materials_board.py`, `environment.py`, `topology.py`, `donut_1-4.py`.
