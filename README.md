@@ -1,5 +1,8 @@
 # Blender MCP — built for how an AI should model
 
+![brass orrery with gemstone planets and a glowing sun, running in a loop](demo/orrery_loop.gif)
+*A working orrery: six meshing gear pairs on nested tubes, gemstone planets, an engraved zodiac ring, lit by its own sun ([still](demo/orrery.jpg) · [wide shot](demo/orrery_wide.jpg) · [video](demo/orrery_loop.mp4) · `demo/orrery.py`)*
+
 ![donut built entirely by an AI through this MCP](demo/donut.png)
 
 ![parliament](demo/parliament.jpg)

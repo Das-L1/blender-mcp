@@ -82,7 +82,7 @@ Size everything in real metres. Z is up, and the front of an object faces −Y. 
 - `references/clothing.md`: garments as shells made from the body (DISPLACE fatten, tight vs loose), folded hems, the layering rule, pleated skirt, hoodie, stockings, stylised hair, anime eyes painted in the shader, cat ears and tail.
 - `references/characters.md`: head-unit proportions, the box-modelling workflow, ears/muzzle/eye sockets, attachment placement, a realistic hand (anatomy table, fingers, webs, nails, the critique path), pose and topology limits.
 - `references/topology.md`: crisp-under-subsurf methods compared, quads/ngons/poles, segment counts, loop cuts, the mirror workflow, organic shaping.
-- `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues.
+- `references/hard-surface.md`: the BEVEL + WEIGHTED_NORMAL stack, panels, grooves, vents, screws, handles, the contact rule, scale cues, meshing gears and looping mechanisms, brass and glow in Cycles.
 - `references/materials.md`: 12 tested material recipes (plastic, metal, glass, wood, fabric, rust, skin…), lighting, colour management, render settings.
 - `references/baking.md`: UV unwrap methods, high → low baking, what each warning means, export.
 - `references/recipes.md`: complete worked calls (mug, chair, mirror head, donut with icing and sprinkles).
