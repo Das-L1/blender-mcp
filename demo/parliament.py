@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Architecture test: a neoclassical parliament with a glass dome (Reichstag / Staatskanzlei style).
 Everything symmetric is modelled once and mirrored about the world origin: one corner tower → 4,
-one window cutter per facade row → both facades. Run: ./parliament.py 1 2 3 4 5 render (needs a running blender-mcp; watch it build in the GUI)."""
+one window cutter per facade row → both facades. Run: ./parliament.py 1 2 3 4 5 6 render (needs a running blender-mcp; watch it build in the GUI)."""
 import sys, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from mcpc import rpc
+from common import MATH, VM, NOISE, MIXC, RANGE, RAMP, BUMP, py, render as shoot
 
 def call(name, args, show=True):
     r = rpc("tools/call", {"name": name, "arguments": args})["result"]
@@ -106,8 +107,8 @@ def stage3():
         {"op": "origin", "obj": "Cheek", "to": "world"},
         {"op": "mod", "obj": "Cheek", "type": "MIRROR", "axis": "X", "clip": False},
         # doors behind the colonnade
-        {"op": "add", "type": "cube", "name": "DoorCutter", "size": [3.2, 1.2, 7], "at": [-7.5, -22, 8.5], "material": "Bronze"},
-        {"op": "mod", "obj": "DoorCutter", "type": "ARRAY", "count": 3, "gap": [7.5, 0, 0]},
+        {"op": "add", "type": "cube", "name": "DoorCutter", "size": [2.6, 1.2, 7], "at": [-6, -22, 8.5], "material": "Bronze"},
+        {"op": "mod", "obj": "DoorCutter", "type": "ARRAY", "count": 4, "gap": [4, 0, 0]},
         {"op": "mod", "obj": "Body", "type": "BOOLEAN", "name": "BoolDoors", "with": "DoorCutter", "operation": "difference", "material_mode": "TRANSFER"},
         # one column: square base, torus, fluted tapering shaft, echinus, abacus
         {"op": "add", "type": "cube", "name": "ColBase", "size": [2.3, 2.3, 0.45], "at": [-12.5, -28.6, 5.225], "material": "Sandstone"},
@@ -248,10 +249,111 @@ for o in D.objects:
     if o.name.startswith('Crown'): o.modifiers['Displace'].texture = tx
 """})
 
-def render():
-    call("python", {"code": "import pathlib\nC.scene.render.filepath = str(pathlib.Path('%s'))\nbpy.ops.render.render(write_still=True)"
-                    % (pathlib.Path(__file__).resolve().parent / "parliament.png")})
+def stage6():
+    """believable setting: branching trees instead of balls, far woods, hedges, window bars, paving joints, mown lawn, distance haze, low warm sun"""
+    py('''
+for o in list(D.objects):
+    if o.name.startswith(("Crown","Trunk")): D.objects.remove(o)
+import random
+def mesh(name, vs, fs, mats, idx=None):
+    me = D.meshes.new(name); me.from_pydata(vs, [], fs); [me.materials.append(D.materials[m]) for m in mats]
+    if idx: me.polygons.foreach_set("material_index", idx)
+    return me
+def tree(name, seed, H):
+    """tapered recursive branches (6-sided tubes) + small leaf quads around the twigs, all in one mesh so copies are cheap"""
+    rnd = random.Random(seed); vs=[]; fs=[]; mi=[]; tips=[]
+    def tube(p, q, r0, r1):
+        d=(q-p).normalized(); a=d.orthogonal().normalized(); b=d.cross(a); k=len(vs)
+        for c,r in ((p,r0),(q,r1)):
+            for i in range(6): t=i*math.pi/3; vs.append(c+(a*math.cos(t)+b*math.sin(t))*r)
+        for i in range(6): fs.append((k+i,k+(i+1)%6,k+6+(i+1)%6,k+6+i)); mi.append(0)
+    def grow(p, d, L, r, lv):
+        for s in range(3):
+            d=(d+Vector((rnd.gauss(0,.12),rnd.gauss(0,.12),.04))).normalized(); q=p+d*L/3; tube(p-d*r*.4,q,r,r*.86); p=q; r*=.86
+            if lv<=1: tips.append(p.copy())
+        if lv==0: return
+        for k in range(4 if lv>=3 else 3):
+            s=d.orthogonal().normalized(); s.rotate(Matrix.Rotation(2.4*k+rnd.random(),3,d)); a=math.radians(rnd.uniform(25,60))
+            grow(p, d*math.cos(a)+s*math.sin(a), L*rnd.uniform(.62,.8), r*.62, lv-1)
+    grow(Vector((0,0,-.5)), Vector((0,0,1)), H*.34, H*.028, 4)
+    for t in tips:
+        for _ in range(9):
+            c=t+Vector([rnd.gauss(0,.42) for _ in range(3)]); u=Vector([rnd.gauss(0,1) for _ in range(3)]).normalized()*rnd.uniform(.16,.3); v=u.orthogonal().normalized(); v.rotate(Matrix.Rotation(rnd.uniform(0,6),3,u)); v*=u.length*.7
+            k=len(vs); vs.extend((c-u,c+v,c+u,c-v)); fs.append((k,k+1,k+2,k+3)); mi.append(1)
+    return mesh(name, vs, fs, ["Bark","Leaves"], mi)
+kinds=[tree(f"TreeMesh{i}", 30+i, h) for i,h in enumerate((10.5,12,9.5,11.5))]
+rnd=random.Random(2); col=D.collections.new("Trees"); C.scene.collection.children.link(col)
+def put(x,y,s=1.0):
+    o=D.objects.new("Tree",rnd.choice(kinds)); o.location=(x+rnd.uniform(-.8,.8),y+rnd.uniform(-.8,.8),0); o.rotation_euler=(0,0,rnd.uniform(0,6.28)); k=s*rnd.uniform(.82,1.2); o.scale=(k,k,k*rnd.uniform(.92,1.12)); col.objects.link(o)
+for sx in (-1,1):
+    for x in (41,54):
+        for y in range(-72,-170,-13): put(sx*x,y)
+    for x in (74,86,99):
+        for y in range(-46,60,12): put(sx*x,y)
+for x in range(-80,81,12):
+    for y in (62,76): put(x,y)
+for i in range(520):                                                  # woods that hide the horizon
+    a=rnd.uniform(-1.15,1.15); r=rnd.uniform(190,420); put(r*math.sin(a),r*math.cos(a)-40,1.5)
+def box(name,size,loc,mat,bev=.1):
+    bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); bmesh.ops.scale(bm,vec=size,verts=bm.verts); me=D.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(D.materials[mat])
+    o=D.objects.new(name,me); o.location=loc; C.scene.collection.objects.link(o)
+    if bev: b=o.modifiers.new("Bevel","BEVEL"); b.width=bev; b.segments=2
+    return o
+for sx in (-1,1):                                                     # clipped hedges and kerbs along the path
+    h=box(f"Hedge{sx}",(1.4,104,1.5),(sx*11,-114,.7),"Leaves",.15); box(f"Kerb{sx}",(.4,108,.3),(sx*7.1,-114,.1),"Sandstone",.04)
+    h.modifiers["Bevel"].segments=3
+for x in (-6,-2,2,6):                                                 # bronze double doors in the bays between the pilasters, sunk into floor and reveal
+    for s in (-1,1):
+        box(f"Door{x}{s}",(1.32,.5,7.1),(x+s*.655,-21.65,8.45),"Bronze",.05)
+        for z,h in ((6.6,2.2),(9.0,1.9),(11.0,1.4)): box(f"DoorPanel{x}{s}{z}",(.9,.12,h),(x+s*.655,-21.9,z),"Bronze",.05)
+# window bars: one set per cutter, copying its array + mirror so they always line up; sunk 0.1 m into the reveal
+n=0
+for c in [o for o in D.objects if o.name.startswith(("WinMain","WinMezz","WinPlinth","TWin"))]:
+    X=c.name.startswith("TWinX") or c.name.endswith("Side"); vs=[v.co.copy() for v in c.data.vertices]; lo=Vector([min(v[i] for v in vs) for i in range(3)]); hi=Vector([max(v[i] for v in vs) for i in range(3)])
+    ax=0 if X else 1; w=1-ax; world=(lo+hi)/2+c.location; s=1 if world[ax]>0 else -1; inner=(lo if s>0 else hi)[ax]; mid=(lo[w]+hi[w])/2; H=hi.z-lo.z
+    bars=[(mid,lo.z,hi.z,.14,None)]+[(None,z,z,.14,1) for z in ([lo.z+H*f for f in ((.33,.66) if H>4 else (.5,))]+[lo.z+.08,hi.z-.08])]+[(lo[w]+.08,lo.z,hi.z,.16,None),(hi[w]-.08,lo.z,hi.z,.16,None)]
+    V=[];F=[]
+    for m,z0,z1,t,hz in bars:
+        a=[0,0,0]; b=[0,0,0]; a[ax]=inner-.1; b[ax]=inner+.1
+        if hz: a[w],b[w]=lo[w],hi[w]; a[2],b[2]=z0-t/2,z0+t/2
+        else: a[w],b[w]=m-t/2,m+t/2; a[2],b[2]=z0,z1
+        k=len(V); V+=[(x,y,z) for x in (a[0],b[0]) for y in (a[1],b[1]) for z in (a[2],b[2])]; F+=[tuple(k+i for i in f) for f in ((0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3))]
+    me=mesh(c.name+"Bars",V,F,["SteelWhite"]); o=D.objects.new(c.name+"Bars",me); o.matrix_world=c.matrix_world.copy(); C.scene.collection.objects.link(o); n+=1
+    for m in c.modifiers:
+        q=o.modifiers.new(m.name,m.type)
+        for p in m.bl_rna.properties:
+            if not p.is_readonly and p.identifier not in ("name","type"):
+                try: setattr(q,p.identifier,getattr(m,p.identifier))
+                except Exception: pass
+    if c.name.startswith("TWin"):
+        m=o.modifiers.new("Mirror","MIRROR"); m.use_axis=(True,True,False); e=D.objects.get("WorldOrigin") or D.objects.new("WorldOrigin",None)
+        if e.name not in C.scene.collection.objects: C.scene.collection.objects.link(e)
+        m.mirror_object=e
+f"{n} window bar sets, {len(col.objects)} trees, {[len(k.polygons) for k in kinds]} faces"''', True)
+    HAZE = {"cd": "ShaderNodeCameraData", "hz": RANGE(150, 620, 0, .72), "hc": {"type": "ShaderNodeEmission", "in": {"Color": "#b9c6cf", "Strength": .62}}, "hm": "ShaderNodeMixShader"}
+    def haze(src): return ["cd.View Distance -> hz.Value", "hz -> hm.0", f"{src} -> hm.1", "hc -> hm.2", "hm -> Material Output.Surface"]
+    call("nodes", {"tree": "material:Leaves", "nodes": {"i": "ShaderNodeObjectInfo", "g": "ShaderNodeNewGeometry", "n": NOISE(Scale=.9, Detail=4), "s": MATH("MULTIPLY_ADD", _1=.5), "c": RAMP([.2, "#263f17"], [.55, "#47682a"], [.95, "#7c8a3a"]),
+        "t": {"type": "ShaderNodeBsdfTranslucent", "in": {"Color": "#8ea63a"}}, "m": {"type": "ShaderNodeMixShader", "in": {"0": .35}}, **HAZE},
+        "links": ["g.Position -> n.Vector", "i.Random -> s.0", "n.Factor -> s.2", "s -> c.Factor", "c.Color -> Principled BSDF.Base Color", "Principled BSDF -> m.1", "t -> m.2", *haze("m")]})
+    call("nodes", {"tree": "material:Grass", "nodes": {"g": "ShaderNodeNewGeometry", "n1": NOISE(Scale=.035, Detail=6, Roughness=.6), "n2": NOISE(Scale=1.6, Detail=10, Roughness=.75), "sx": "ShaderNodeSeparateXYZ", "st": MATH("MULTIPLY", _1=1.05), "si": MATH("SINE"), "sr": RANGE(-.3, .3, -.05, .05),
+        "a": MATH("MULTIPLY_ADD", _1=.45), "a2": MATH("ADD"), "c": RAMP([.45, "#2f4a19"], [.72, "#587a2c"], [.95, "#8b934a"]), "b": BUMP(.8, .25), **HAZE},
+        "links": ["g.Position -> n1.Vector", "g.Position -> n2.Vector", "g.Position -> sx", "sx.X -> st.0", "st -> si.0", "si -> sr.Value", "n2.Factor -> a.0", "n1.Factor -> a.2", "a -> a2.0", "sr -> a2.1", "a2 -> c.Factor",
+                  "c.Color -> Principled BSDF.Base Color", "n2.Factor -> b.Height", "b -> Principled BSDF.Normal", *haze("Principled BSDF")]})
+    call("nodes", {"tree": "material:Paving", "nodes": {"g": "ShaderNodeNewGeometry", "br": {"type": "ShaderNodeTexBrick", "in": {"Scale": 1.0, "Brick Width": 2.0, "Row Height": 1.0, "Mortar Size": .03, "Color1": "#a39a8b", "Color2": "#877f73", "Mortar": "#4c4840"}},
+        "n": NOISE(Scale=.25, Detail=10, Roughness=.65), "nr": RANGE(.3, .7, .7, 1.15), "hs": "ShaderNodeHueSaturation", "b": BUMP(.4, .03)},
+        "links": ["g.Position -> br.Vector", "g.Position -> n.Vector", "n.Factor -> nr.Value", "br.Color -> hs.Color", "nr -> hs.Value", "hs.Color -> Principled BSDF.Base Color", "br.Factor -> b.Height", "b -> Principled BSDF.Normal"]})
+    # stone: soft weathering + dark streaks running down under the ledges
+    call("nodes", {"tree": "material:Sandstone", "nodes": {"geo": "ShaderNodeNewGeometry", "stretch": VM("MULTIPLY", _1=[1.1, 1.1, .07]), "streak": NOISE(Scale=1.0, Detail=8, Roughness=.65), "sm": RANGE(.5, .74, 0, .55), "dk": MIXC(B="#5d5240")},
+        "links": ["geo.Position -> stretch.0", "stretch -> streak.Vector", "streak.Factor -> sm.Value", "ramp.Color -> dk.A", "sm -> dk.Factor", "dk.Result -> Principled BSDF.Base Color"]})
+    py('''
+s=D.objects["Sun"]; s.data.energy=6.5; s.data.color=(1,.80,.58); s.data.angle=math.radians(.8); s.rotation_euler=(math.radians(62),0,math.radians(-52))
+k=D.worlds[0].node_tree.nodes["sky"]; k.sun_elevation=math.radians(24); k.sun_rotation=math.radians(-142)
+c=D.objects["Cam"]; c.location=(-23,-136,10); c.data.lens=36; c.rotation_euler=(Vector((1,0,14.5))-c.location).to_track_quat("-Z","Y").to_euler()
+"ok"''')
 
-STAGES = {"render": render, "1": stage1, "2": stage2, "3": stage3, "4": stage4, "5": stage5}
+def render():
+    shoot("parliament.jpg", 1920, 1080, exposure=-0.45)
+
+STAGES = {"render": render, "1": stage1, "2": stage2, "3": stage3, "4": stage4, "5": stage5, "6": stage6}
 for s in sys.argv[1:]:
     STAGES[s]()

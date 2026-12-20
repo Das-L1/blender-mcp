@@ -6,7 +6,8 @@ def call(name, args):
     t = r["content"][0]["text"]; print(t[-1500:]); return r
 call("python", {"code": """import blender_mcp.overlay as ov
 from mathutils import Euler
-ov.S['capture'] = '/tmp/blender-mcp/donut_cap'
+import os
+ov.S['capture'] = os.environ.get('DONUT_CAPTURE')   # set to a folder to record every step
 for o in list(D.objects):
     bpy.data.objects.remove(o)
 for w in C.window_manager.windows:
